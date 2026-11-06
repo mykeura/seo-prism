@@ -114,12 +114,14 @@ def discard_error_page_content(crawled_pages: List[Dict]) -> None:
     produced a whole cascade of bogus issues and dragged the grade down.
 
     The entry itself (url + status) is kept: the broken-link and canonical
-    checks read the status of the pages they point to.
+    checks read the status of the pages they point to. Links are kept too:
+    the crawler already followed them to discover pages, so discarding them
+    would desync the stored link graph from the real crawl and report
+    reachable pages as orphans.
     """
     for page in crawled_pages:
         if is_error_response(page):
             page['html'] = None
-            page['links'] = []
             page['resources'] = []
 
 
