@@ -56,8 +56,15 @@ class TestDiscardErrorPageContent:
 
         for page in pages[1:]:
             assert page['html'] is None
-            assert page['links'] == []
             assert page['resources'] == []
+
+    def test_error_pages_keep_their_links(self):
+        """The crawler already followed these links; the stored link graph
+        must reflect the real crawl or reachable pages look orphaned."""
+        pages = self._pages()
+        discard_error_page_content(pages)
+
+        assert pages[1]['links'] == ['http://x.test/']
 
     def test_error_pages_keep_url_and_status(self):
         """Broken-link and canonical checks read the status of these entries."""
