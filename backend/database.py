@@ -204,6 +204,24 @@ class Database:
         )
         self.conn.commit()
     
+    def delete_scan(self, scan_id: int):
+        """
+        Delete a scan and every dependent row (pages, links, issues).
+
+        Used when a pipeline fails after create_scan() so the history is
+        not left with a phantom zero-page report graded as an F.
+        """
+        cursor = self.conn.cursor()
+        cursor.execute(
+            'DELETE FROM links WHERE page_id IN '
+            '(SELECT id FROM pages WHERE scan_id = ?)',
+            (scan_id,)
+        )
+        cursor.execute('DELETE FROM pages WHERE scan_id = ?', (scan_id,))
+        cursor.execute('DELETE FROM issues WHERE scan_id = ?', (scan_id,))
+        cursor.execute('DELETE FROM scans WHERE id = ?', (scan_id,))
+        self.conn.commit()
+
     def update_scan_totals(self, scan_id: int, total_pages: int, total_issues: int):
         """
         Update scan totals.

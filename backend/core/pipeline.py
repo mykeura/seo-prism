@@ -202,28 +202,34 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
     # stored, analysed or counted (see discard_error_page_content).
     discard_error_page_content(crawled_pages)
 
-    db.store_crawled_pages(scan_id, crawled_pages)
+    try:
+        db.store_crawled_pages(scan_id, crawled_pages)
 
-    # Parsing and analysing every page is CPU-bound: keep it on a worker
-    # thread so the event loop can still answer /health (and other requests)
-    # while a scan runs. The connection is only used sequentially: the loop
-    # awaits each worker call before touching the database again.
-    issues = await asyncio.to_thread(
-        _analyze_page_modules, db, scan_id, crawled_pages)
+        # Parsing and analysing every page is CPU-bound: keep it on a worker
+        # thread so the event loop can still answer /health (and other requests)
+        # while a scan runs. The connection is only used sequentially: the loop
+        # awaits each worker call before touching the database again.
+        issues = await asyncio.to_thread(
+            _analyze_page_modules, db, scan_id, crawled_pages)
 
-    # Modules whose analyze() signature differs from the standard one.
-    # StandardFiles performs network I/O, so it stays on the event loop.
-    issues.extend(await StandardFilesModule(db, guard=guard).analyze(scan_id, url))
+        # Modules whose analyze() signature differs from the standard one.
+        # StandardFiles performs network I/O, so it stays on the event loop.
+        issues.extend(await StandardFilesModule(db, guard=guard).analyze(scan_id, url))
 
-    site_issues, resource_analysis = await asyncio.to_thread(
-        _analyze_site, db, scan_id, crawled_pages, url)
-    issues.extend(site_issues)
+        site_issues, resource_analysis = await asyncio.to_thread(
+            _analyze_site, db, scan_id, crawled_pages, url)
+        issues.extend(site_issues)
 
-    html_page_count = resource_analysis['html_pages']
+        html_page_count = resource_analysis['html_pages']
 
-    total_issues = count_actionable_issues(issues)
-    info_notices = len(issues) - total_issues
-    db.update_scan_totals(scan_id, html_page_count, total_issues)
+        total_issues = count_actionable_issues(issues)
+        info_notices = len(issues) - total_issues
+        db.update_scan_totals(scan_id, html_page_count, total_issues)
+    except Exception:
+        # A failure after create_scan must not leave a phantom zero-page
+        # report graded as an F in the scan history.
+        db.delete_scan(scan_id)
+        raise
 
     seo_grade = SEOGradeCalculator().calculate_grade(html_page_count, issues)
 
