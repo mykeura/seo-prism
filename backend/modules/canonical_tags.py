@@ -15,6 +15,7 @@ Analyzes canonical tags for SEO issues including:
 
 from bs4 import BeautifulSoup
 from core.soup import soup_for
+from core.url_utils import is_local
 from urllib.parse import urlparse, urljoin, urlunparse
 from typing import List, Dict, Set
 
@@ -237,16 +238,11 @@ class CanonicalTagsModule:
         Returns:
             True if development environment
         """
-        parsed = urlparse(url)
-        hostname = parsed.hostname or ''
-        
-        return (
-            'localhost' in hostname or
-            '127.0.0.1' in hostname or
-            hostname.startswith('192.168.') or
-            hostname.startswith('10.') or
-            hostname.startswith('172.')
-        )
+        # is_local() parses the hostname as an IP literal: '172.x' only
+        # counts for 172.16-31 and 'localhost' matches exactly, unlike the
+        # old substring checks that also flagged mylocalhost.com and any
+        # public 172.x address.
+        return is_local(url)
     
     def _normalize_url(self, url: str) -> str:
         """
