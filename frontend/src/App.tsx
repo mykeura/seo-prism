@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEO-Prism-Commercial
 // SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleCheck } from '@fortawesome/free-solid-svg-icons'
 import { Card, CardContent } from './components/ui/card'
@@ -42,6 +42,9 @@ function App() {
   const [historyOpen, setHistoryOpen] = useState(false)
   // Bumped after a scan succeeds so an open history panel refetches /scans.
   const [historyVersion, setHistoryVersion] = useState(0)
+  // Incremented per fetch attempt: a slow earlier request must never
+  // overwrite the results of a newer one ("last click wins").
+  const requestSeq = useRef(0)
 
   const summaries = useMemo(() => (results ? summarizeSections(results) : []), [results])
   const activeSectionId =
@@ -57,6 +60,7 @@ function App() {
     if (!target) return
 
     setUrl(target)
+    const seq = ++requestSeq.current
     setLoading(true)
     setError(null)
     setMessage(null)
@@ -78,6 +82,7 @@ function App() {
       }
 
       const scanData = await scanResponse.json()
+      if (seq !== requestSeq.current) return
       setMessage(scanData.message)
       if (scanData.seo_grade) {
         setSeoGrade(scanData.seo_grade)
@@ -93,7 +98,9 @@ function App() {
         throw new Error(t.app.resultsFailed)
       }
 
-      setResults(await resultsResponse.json())
+      const resultsData = await resultsResponse.json()
+      if (seq !== requestSeq.current) return
+      setResults(resultsData)
       setHistoryVersion((version) => version + 1)
     } catch (err) {
       if (isFetchNetworkError(err)) {
@@ -107,6 +114,7 @@ function App() {
   }
 
   const handleLoadScan = async (scanId: number, grade?: Pick<SEOGrade, 'grade' | 'score'>) => {
+    const seq = ++requestSeq.current
     setLoading(true)
     setError(null)
     setMessage(null)
@@ -124,6 +132,7 @@ function App() {
       }
 
       const data: ScanResults = await resultsResponse.json()
+      if (seq !== requestSeq.current) return
       setResults(data)
       // The history row carries letter and score only; the gauge reads just
       // those, so a zeroed breakdown stands in for the absent detail.
