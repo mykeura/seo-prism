@@ -182,12 +182,26 @@ class Crawler:
         """
         if not self.session:
             return None
-        
-        normalized_url = normalize_url(url)
-        
+
+        try:
+            normalized_url = normalize_url(url)
+        except ValueError as e:
+            # Unparseable URL (e.g. a broken IPv6 literal): unreachable by
+            # definition, so report it as failed instead of letting the
+            # exception escape into asyncio.gather() and abort the scan.
+            return {
+                'url': url,
+                'status': 0,  # Connection error
+                'links': [],
+                'resources': [],
+                'html': None,
+                'error': str(e),
+                'is_resource': True
+            }
+
         if normalized_url in self.visited_urls:
             return None
-        
+
         self.visited_urls.add(normalized_url)
 
         await self._pace(url)
