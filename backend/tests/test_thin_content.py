@@ -666,6 +666,75 @@ class TestThinContentModule:
         assert len(issues) == 1
         assert issues[0]['issue_type'] == 'thin_content'
 
+class TestCJKContent:
+    """CJK text has no spaces: thresholds adapt to ideograph density."""
+
+    def test_cjk_article_not_thin(self, temp_db, sample_scan_id):
+        """800 ideographs carry ~800 words of meaning: not thin content."""
+        content = '日本語のテキスト' * 100  # 800 CJK chars, no spaces
+        html = f'''
+        <html>
+            <head><title>Test Page</title></head>
+            <body>
+                <h1>記事タイトル</h1>
+                <p>{content}</p>
+            </body>
+        </html>
+        '''
+
+        crawled_pages = [
+            {
+                'url': 'https://example.com/page',
+                'status': 200,
+                'html': html,
+                'links': []
+            }
+        ]
+
+        module = ThinContentModule(temp_db)
+        issues = module.analyze(sample_scan_id, crawled_pages)
+
+        assert len(issues) == 0
+
+    def test_short_cjk_content_still_thin(self, temp_db, sample_scan_id):
+        """A genuinely short CJK page is still flagged."""
+        content = '短い記事。' * 10  # 50 CJK chars
+        html = f'''
+        <html>
+            <head><title>Test Page</title></head>
+            <body>
+                <h1>Title</h1>
+                <p>{content}</p>
+            </body>
+        </html>
+        '''
+
+        crawled_pages = [
+            {
+                'url': 'https://example.com/page',
+                'status': 200,
+                'html': html,
+                'links': []
+            }
+        ]
+
+        module = ThinContentModule(temp_db)
+        issues = module.analyze(sample_scan_id, crawled_pages)
+
+        assert len(issues) == 1
+        assert issues[0]['issue_type'] == 'thin_content'
+
+    def test_mixed_token_counts_both_halves(self):
+        """'word日本' contributes its 2 ideographs plus 1 latin word."""
+        words, cjk = ThinContentModule._count_words('word日本')
+        assert (words, cjk) == (3, 2)
+
+    def test_count_words_returns_cjk_count(self):
+        """Pure CJK tokens count one word per ideograph, latin tokens one."""
+        words, cjk = ThinContentModule._count_words('hello 日本語 world')
+        assert (words, cjk) == (5, 3)
+
+
 class TestSharedSoupSafety:
     """Regression: thin-content extraction must not corrupt the shared page soup."""
 

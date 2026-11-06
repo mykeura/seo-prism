@@ -12,6 +12,11 @@ import re
 _CJK_CHAR_RE = re.compile(
     '[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]')
 
+# One ideograph carries roughly a word of meaning — about 5 latin
+# characters including the space — so CJK text needs a fraction of the
+# latin character floor to carry the same amount of content.
+_CJK_CHARS_PER_WORD = 5
+
 
 class ThinContentModule:
     """Module to detect pages with thin content (little content)."""
@@ -53,42 +58,63 @@ class ThinContentModule:
             
             article_content = self._extract_article_content(soup)
             
-            word_count = self._count_words(article_content)
+            word_count, cjk_count = self._count_words(article_content)
             char_count = len(article_content)
-            
-            if word_count < self.MIN_WORD_COUNT or char_count < self.MIN_CHAR_COUNT:
+
+            # Mostly-ideograph text is denser per character than latin
+            # prose, so it is held to a proportional character floor; an
+            # 800-ideograph article is not "thin" just because 800 < 1500.
+            min_chars = (self.MIN_CHAR_COUNT // _CJK_CHARS_PER_WORD
+                         if cjk_count * 2 > char_count
+                         else self.MIN_CHAR_COUNT)
+
+            if word_count < self.MIN_WORD_COUNT or char_count < min_chars:
                 severity = 'high' if word_count < 100 else 'medium'
-                
+
+                description = (f'Page has thin content. Word count: {word_count} '
+                               f'(minimum: {self.MIN_WORD_COUNT}), Character count: '
+                               f'{char_count} (minimum: {min_chars})')
                 issue = {
                     'issue_type': 'thin_content',
                     'url': page_url,
                     'source_page': page_url,
-                    'description': f'Page has thin content. Word count: {word_count} (minimum: {self.MIN_WORD_COUNT}), Character count: {char_count} (minimum: {self.MIN_CHAR_COUNT})',
+                    'description': description,
                     'severity': severity
                 }
                 issues.append(issue)
-                
+
                 self.db.add_issue(
                     scan_id=scan_id,
                     issue_type='thin_content',
                     url=page_url,
                     source_page=page_url,
-                    description=f'Page has thin content. Word count: {word_count} (minimum: {self.MIN_WORD_COUNT}), Character count: {char_count} (minimum: {self.MIN_CHAR_COUNT})',
+                    description=description,
                     severity=severity
                 )
         
         return issues
     
     @staticmethod
-    def _count_words(text: str) -> int:
+    def _count_words(text: str) -> tuple[int, int]:
         """
-        Approximate word count: whitespace-separated tokens plus each CJK
-        ideograph. Plain split() counted a full Japanese/Chinese article
-        as a handful of 'words' and flagged it as thin content.
+        Approximate word count plus the CJK character count, as a tuple.
+
+        Plain split() counted a full Japanese/Chinese article as a handful
+        of 'words' and flagged it as thin content, so every CJK ideograph
+        counts as one word. A mixed token like 'word日本' contributes its
+        ideographs AND one word for its non-CJK part instead of dropping
+        the latin half.
         """
-        cjk = _CJK_CHAR_RE.findall(text)
-        latin_words = [t for t in text.split() if not _CJK_CHAR_RE.search(t)]
-        return len(latin_words) + len(cjk)
+        words = 0
+        cjk_chars = 0
+        for token in text.split():
+            token_cjk = len(_CJK_CHAR_RE.findall(token))
+            cjk_chars += token_cjk
+            words += token_cjk
+            if token_cjk < len(token):
+                # The token holds non-CJK text too: one latin-style word.
+                words += 1
+        return words, cjk_chars
 
     def _extract_article_content(self, soup: BeautifulSoup) -> str:
         """
