@@ -4,7 +4,7 @@
 import asyncio
 from typing import List, Dict
 from database import Database
-from core.soup import soup_for
+from core.soup import page_title, soup_for
 
 
 class DuplicateContentModule:
@@ -43,12 +43,14 @@ class DuplicateContentModule:
 
             soup = soup_for(page)
 
-            title_tag = soup.find('title')
-            title_match = title_tag.get_text().strip() if title_tag else None
+            title_match = page_title(soup) or None
 
-            meta_desc = soup.find(
+            meta_descs = soup.find_all(
                 'meta', attrs={'name': lambda value: value and value.lower() == 'description'})
-            desc_match = meta_desc.get('content', '').strip() if meta_desc and meta_desc.get('content') else None
+            desc_match = next(
+                (tag.get('content', '').strip() for tag in meta_descs
+                 if tag.get('content', '').strip()),
+                None)
             
             if title_match:
                 if title_match not in titles:

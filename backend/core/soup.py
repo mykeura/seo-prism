@@ -30,6 +30,20 @@ def soup_for(page: Dict) -> Optional[BeautifulSoup]:
     return soup
 
 
+def page_title(soup: BeautifulSoup) -> str:
+    """
+    Text of the document <title>, or '' when absent.
+
+    Only a <title> inside <head> counts: inline SVG elements carry their
+    own <title> children, and soup.find('title') used to pick one up as
+    the page title on documents without a real one. Falls back to a
+    document-level search for pages with no <head> at all.
+    """
+    head = soup.find('head')
+    tag = head.find('title') if head else soup.find('title')
+    return tag.get_text().strip() if tag else ''
+
+
 def fresh_soup_for(page: Dict) -> Optional[BeautifulSoup]:
     """
     Return a NEW BeautifulSoup parse of page['html'], never the shared cache.

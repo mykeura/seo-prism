@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
 from typing import List, Dict
-from core.soup import soup_for
+from core.soup import page_title, soup_for
 from database import Database
 
 
@@ -46,9 +46,8 @@ class MetaLengthModule:
             
             soup = soup_for(page)
             
-            title_tag = soup.find('title')
-            title = title_tag.get_text().strip() if title_tag else ''
-            
+            title = page_title(soup)
+
             if title:
                 title_length = len(title)
                 
