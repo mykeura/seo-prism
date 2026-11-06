@@ -34,14 +34,19 @@ def page_title(soup: BeautifulSoup) -> str:
     """
     Text of the document <title>, or '' when absent.
 
-    Only a <title> inside <head> counts: inline SVG elements carry their
-    own <title> children, and soup.find('title') used to pick one up as
-    the page title on documents without a real one. Falls back to a
-    document-level search for pages with no <head> at all.
+    html.parser keeps a <title> where the markup put it — unlike a
+    browser it does not relocate stray ones into <head> — so scoping the
+    search to <head> reports missing_title for a perfectly valid page
+    whose title sits elsewhere. Any <title> in HTML content counts, in
+    document order; only titles inside foreign content are skipped
+    (inline SVG/MathML give their shapes their own <title>, which is not
+    the page title). Tag names arrive lowercased under html.parser.
     """
-    head = soup.find('head')
-    tag = head.find('title') if head else soup.find('title')
-    return tag.get_text().strip() if tag else ''
+    for tag in soup.find_all('title'):
+        if tag.find_parent(['svg', 'math', 'foreignobject']):
+            continue
+        return tag.get_text().strip()
+    return ''
 
 
 def fresh_soup_for(page: Dict) -> Optional[BeautifulSoup]:
