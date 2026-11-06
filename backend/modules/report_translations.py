@@ -190,7 +190,7 @@ IMPACT_TEMPLATES = {
         },
         'multiple_h1_same_page': {
             'impact': 'Múltiples H1 en una página confunden a Google sobre la jerarquía del contenido.',
-            'priority_note': '⚠️ PRIORIDAD: MEDIADebe haber solo un H1 por página.'
+            'priority_note': '⚠️ PRIORIDAD: MEDIA\nDebe haber solo un H1 por página.'
         },
         'duplicate_h1': {
             'impact': 'Los H1 duplicados causan competencia entre páginas para el mismo tema.',
