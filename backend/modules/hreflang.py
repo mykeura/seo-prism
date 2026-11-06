@@ -6,6 +6,7 @@ from typing import List, Dict
 from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from core.soup import soup_for
+from core.url_utils import normalize_url
 from database import Database
 
 
@@ -132,11 +133,10 @@ class HreflangModule:
         """
         issues = []
         
-        normalized_url = url.rstrip('/')
-        
+        normalized_url = normalize_url(url)
+
         for data in hreflang_data:
-            href = data['href'].rstrip('/')
-            if href == normalized_url:
+            if normalize_url(data['href']) == normalized_url:
                 return issues
         
         issues.append({
@@ -260,18 +260,18 @@ class HreflangModule:
                 if hreflang_value and href_value:
                     page_hreflangs[hreflang_value] = href_value
             
-            url_to_hreflang[page['url'].rstrip('/')] = page_hreflangs
-        
+            url_to_hreflang[normalize_url(page['url'])] = page_hreflangs
+
         for data in hreflang_data:
-            target_url = data['href'].rstrip('/')
+            target_url = normalize_url(data['href'])
             target_code = data['hreflang']
-            
+
             if target_url not in url_to_hreflang:
                 continue
-            
+
             current_code = None
             for h_data in hreflang_data:
-                if h_data['href'].rstrip('/') == url.rstrip('/'):
+                if normalize_url(h_data['href']) == normalize_url(url):
                     current_code = h_data['hreflang']
                     break
             
