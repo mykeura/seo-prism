@@ -103,13 +103,18 @@ function App() {
       setResults(resultsData)
       setHistoryVersion((version) => version + 1)
     } catch (err) {
-      if (isFetchNetworkError(err)) {
-        setError(t.app.backendUnreachable(API_BASE_URL))
-      } else {
-        setError(err instanceof Error ? err.message : t.app.genericError)
+      // A superseded request must not paint its failure over the newer
+      // attempt's state.
+      if (seq === requestSeq.current) {
+        if (isFetchNetworkError(err)) {
+          setError(t.app.backendUnreachable(API_BASE_URL))
+        } else {
+          setError(err instanceof Error ? err.message : t.app.genericError)
+        }
       }
     } finally {
-      setLoading(false)
+      // …and its finally must not clear the newer attempt's spinner.
+      if (seq === requestSeq.current) setLoading(false)
     }
   }
 
@@ -142,13 +147,15 @@ function App() {
       )
       setUrl(data.scan.url)
     } catch (err) {
-      if (isFetchNetworkError(err)) {
-        setError(t.app.backendUnreachable(API_BASE_URL))
-      } else {
-        setError(err instanceof Error ? err.message : t.app.genericError)
+      if (seq === requestSeq.current) {
+        if (isFetchNetworkError(err)) {
+          setError(t.app.backendUnreachable(API_BASE_URL))
+        } else {
+          setError(err instanceof Error ? err.message : t.app.genericError)
+        }
       }
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }
 
