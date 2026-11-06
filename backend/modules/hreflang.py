@@ -279,7 +279,10 @@ class HreflangModule:
                 continue
             
             target_hreflangs = url_to_hreflang[target_url]
-            if current_code not in target_hreflangs:
+            # The code alone is not a return link: the target's annotation
+            # for it must actually point back at this page.
+            return_href = target_hreflangs.get(current_code)
+            if return_href is None or normalize_url(return_href) != normalize_url(url):
                 issues.append({
                     'issue_type': 'hreflang_missing_return_link',
                     'url': url,
