@@ -22,6 +22,12 @@ _MAX_CONNECTIONS = 25
 _MAX_CONNECTIONS_PER_HOST = 8
 _DNS_CACHE_TTL_SECONDS = 300
 
+# Post-crawl verification runs unbounded HEAD batches (30 at a time, 30 s
+# timeout each). Without a cap, one page listing thousands of unique
+# external URLs keeps the scan running long after the crawl "finished".
+_MAX_RESOURCES_TO_VERIFY = 500
+_MAX_EXTERNAL_LINKS_TO_VERIFY = 500
+
 
 class Crawler:
     """Async web crawler for SEO analysis."""
@@ -509,11 +515,15 @@ class Crawler:
                         for resource in result['resources']:
                             resource_url = resource['url']
                             
-                            if self._is_same_domain(resource_url) and resource_url not in self.visited_urls:
+                            if (self._is_same_domain(resource_url)
+                                    and resource_url not in self.visited_urls
+                                    and len(resources_to_verify) < _MAX_RESOURCES_TO_VERIFY):
                                 resources_to_verify.add(resource_url)
                             # External resources — anchors as well as images,
                             # scripts and stylesheets — are verified too.
-                            elif not self._is_same_domain(resource_url) and resource_url not in self.visited_urls:
+                            elif (not self._is_same_domain(resource_url)
+                                    and resource_url not in self.visited_urls
+                                    and len(external_links_to_verify) < _MAX_EXTERNAL_LINKS_TO_VERIFY):
                                 external_links_to_verify.add(resource_url)
         
         # Same-host resources and anchors are HEAD-verified too; a robots.txt
