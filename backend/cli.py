@@ -116,7 +116,9 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
                 if report_format == 'pptx':
                     echo(f"💡 You can now edit the report in PowerPoint and export to PDF when ready.")
             except Exception as e:
-                echo(f"❌ Error generating report: {e}", err=True)
+                # The user asked for a report and did not get one: that is
+                # a command failure, not a warning — exit non-zero.
+                fail(f"Error generating report: {e}")
 
     except Exception as e:
         fail(f"Error during scan: {e}")
