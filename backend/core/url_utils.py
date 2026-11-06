@@ -183,9 +183,30 @@ def normalize_url(url: str) -> str:
         Normalized URL string
     """
     parsed = urlparse(url)
-    
-    parsed = parsed._replace(fragment='')
-    
+
+    parsed = parsed._replace(fragment='', scheme=parsed.scheme.lower())
+
+    # Lowercase the host and drop a redundant default port so that
+    # 'http://EXAMPLE.com:80/a' and 'http://example.com/a' dedupe.
+    # Malformed ports (parsed.port raising ValueError) leave the
+    # authority untouched.
+    try:
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        host = port = None
+    if host:
+        authority = f'[{host}]' if ':' in host else host
+        if parsed.username:
+            userinfo = parsed.username
+            if parsed.password:
+                userinfo += f':{parsed.password}'
+            authority = f'{userinfo}@{authority}'
+        default_port = 443 if parsed.scheme == 'https' else 80
+        if port is not None and port != default_port:
+            authority += f':{port}'
+        parsed = parsed._replace(netloc=authority)
+
     # Remove trailing slash from path (the root '/' also collapses to '',
     # so 'http://example.com' and 'http://example.com/' are the same page)
     if parsed.path.endswith('/'):
