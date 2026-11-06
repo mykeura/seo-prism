@@ -138,10 +138,18 @@ class BrokenLinksModule:
                 # never verified it is skipped like any unverified resource.
                 normalized_url = resource_url
             
+            # The crawler lists <link rel=canonical> targets as resources,
+            # but reporting them here as broken_resource duplicates the
+            # canonical_tags module's canonical_to_404 / canonical_chain
+            # findings — leave canonical health to that module. Skipped
+            # before the dedup add so a same-URL anchor is still checked.
+            if resource['type'] == 'canonical':
+                continue
+
             if normalized_url in checked_resources:
                 continue
             checked_resources.add(normalized_url)
-            
+
             if self._should_ignore_url(resource_url):
                 continue
             
