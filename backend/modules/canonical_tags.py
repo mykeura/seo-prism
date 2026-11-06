@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 from core.soup import soup_for
 from core.url_utils import is_local
 from urllib.parse import urlparse, urljoin, urlunparse
-from typing import List, Dict, Set
+from typing import List, Dict, Optional, Set
 
 
 class CanonicalTagsModule:
@@ -95,7 +95,7 @@ class CanonicalTagsModule:
             # soup cache instead of re-parsing the HTML a second time)
             soup = soup_for(page)
             if soup:
-                canonical_tag = soup.find('link', rel='canonical')
+                canonical_tag = self._first_canonical(soup)
                 if canonical_tag and canonical_tag.get('href'):
                     # Resolve relatives against the raw effective base:
                     # 'url' is normalized (trailing slash dropped), so
@@ -110,7 +110,7 @@ class CanonicalTagsModule:
         for page in crawled_pages:
             if page.get('html'):
                 soup = soup_for(page)
-                canonical_tag = soup.find('link', rel='canonical')
+                canonical_tag = self._first_canonical(soup)
                 
                 page_url = page['url']
                 
@@ -198,6 +198,22 @@ class CanonicalTagsModule:
         
         return issues
     
+    @staticmethod
+    def _first_canonical(soup) -> Optional:
+        """First <link rel=canonical> carrying a non-empty href.
+
+        A leading empty canonical must not shadow a valid one declared
+        later; when every tag is empty the first is returned so the page
+        is still reported as empty_canonical.
+        """
+        tags = soup.find_all('link', rel='canonical')
+        if not tags:
+            return None
+        for tag in tags:
+            if tag.get('href', '').strip():
+                return tag
+        return tags[0]
+
     def _extract_canonical(self, html: str, page_url: str) -> str:
         """
         Extract canonical URL from HTML.

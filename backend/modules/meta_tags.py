@@ -83,9 +83,14 @@ class MetaTagsModule:
                     severity='high'
                 )
             
-            meta_description = soup.find(
+            meta_descriptions = soup.find_all(
                 'meta', attrs={'name': lambda value: value and value.lower() == 'description'})
-            description = meta_description.get('content', '').strip() if meta_description else ''
+            # A leading <meta name="description"> with empty content must
+            # not shadow a valid one declared later in the document.
+            description = next(
+                (tag.get('content', '').strip() for tag in meta_descriptions
+                 if tag.get('content', '').strip()),
+                '')
             
             if not description:
                 issue = {
