@@ -139,26 +139,37 @@ class BrokenLinksModule:
             
             if normalized_url in url_status_map:
                 resource_status = url_status_map[normalized_url]
-                
-                if resource_status >= 400:
-                    issue_type = self._get_issue_type(resource['type'])
-                    issue = {
-                        'issue_type': issue_type,
-                        'url': resource_url,
-                        'source_page': resource['source'],
-                        'description': f"Broken {resource['type']} (HTTP {resource_status})",
-                        'severity': self._get_severity(resource_status)
-                    }
-                    issues.append(issue)
-                    
-                    self.db.add_issue(
-                        scan_id=scan_id,
-                        issue_type=issue_type,
-                        url=resource_url,
-                        source_page=resource['source'],
-                        description=f"Broken {resource['type']} (HTTP {resource_status})",
-                        severity=issue['severity']
-                    )
+
+                if resource_status == 0:
+                    # Connection-level failure (dead domain, refused or
+                    # broken TLS): the link is broken even without an
+                    # HTTP status to quote.
+                    description = f"Broken {resource['type']} (host unreachable)"
+                    severity = 'medium'
+                elif resource_status >= 400:
+                    description = f"Broken {resource['type']} (HTTP {resource_status})"
+                    severity = self._get_severity(resource_status)
+                else:
+                    continue
+
+                issue_type = self._get_issue_type(resource['type'])
+                issue = {
+                    'issue_type': issue_type,
+                    'url': resource_url,
+                    'source_page': resource['source'],
+                    'description': description,
+                    'severity': severity
+                }
+                issues.append(issue)
+
+                self.db.add_issue(
+                    scan_id=scan_id,
+                    issue_type=issue_type,
+                    url=resource_url,
+                    source_page=resource['source'],
+                    description=description,
+                    severity=severity
+                )
         return issues
     
     def _get_issue_type(self, resource_type: str) -> str:
