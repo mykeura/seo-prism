@@ -195,15 +195,18 @@ class Crawler:
         try:
             headers = {'User-Agent': _USER_AGENT}
 
-            # Prefer HEAD for resources (faster, doesn't download content)
-            async with self.session.head(url, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
+            # Prefer HEAD for resources (faster, doesn't download content).
+            # Redirects are followed so the reported status is the final
+            # hop's — a 301 to a dead URL must count as broken, like pages.
+            async with self.session.head(url, headers=headers, timeout=aiohttp.ClientTimeout(total=30), allow_redirects=True) as response:
                 status = response.status
-            
-            # Some servers don't implement HEAD and answer 405/501 even though the
-            # resource is fine over GET; retry so healthy resources aren't reported
-            # as broken. Only the GET status is used, its body is discarded.
-            if status in (405, 501):
-                async with self.session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as get_response:
+
+            # Some servers don't implement HEAD (405/501) and many WAFs
+            # answer 403 to HEAD/bot requests even though the resource
+            # loads fine over GET; retry so healthy resources aren't
+            # reported as broken. Only the GET status is used.
+            if status in (403, 405, 501):
+                async with self.session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=30), allow_redirects=True) as get_response:
                     status = get_response.status
             
             return {
