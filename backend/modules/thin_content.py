@@ -7,6 +7,11 @@ from core.soup import fresh_soup_for
 from database import Database
 import re
 
+# Hiragana/Katakana and CJK ideographs: Japanese and Chinese text uses no
+# spaces, so each character counts as one "word" unit.
+_CJK_CHAR_RE = re.compile(
+    '[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]')
+
 
 class ThinContentModule:
     """Module to detect pages with thin content (little content)."""
@@ -48,7 +53,7 @@ class ThinContentModule:
             
             article_content = self._extract_article_content(soup)
             
-            word_count = len(article_content.split())
+            word_count = self._count_words(article_content)
             char_count = len(article_content)
             
             if word_count < self.MIN_WORD_COUNT or char_count < self.MIN_CHAR_COUNT:
@@ -74,6 +79,17 @@ class ThinContentModule:
         
         return issues
     
+    @staticmethod
+    def _count_words(text: str) -> int:
+        """
+        Approximate word count: whitespace-separated tokens plus each CJK
+        ideograph. Plain split() counted a full Japanese/Chinese article
+        as a handful of 'words' and flagged it as thin content.
+        """
+        cjk = _CJK_CHAR_RE.findall(text)
+        latin_words = [t for t in text.split() if not _CJK_CHAR_RE.search(t)]
+        return len(latin_words) + len(cjk)
+
     def _extract_article_content(self, soup: BeautifulSoup) -> str:
         """
         Extract article content from HTML, excluding title and non-content elements.
