@@ -145,7 +145,7 @@ class MetaTagsModule:
                     severity='high'
                 )
             else:
-                current_h1 = h1_texts_by_url.get(page_url, [''])[0]
+                current_h1 = (h1_texts_by_url.get(page_url) or [''])[0]
                 other_urls = list(dict.fromkeys(
                     url for url in h1_pages.get(current_h1, [])
                     if url != page_url
