@@ -22,6 +22,13 @@ import { APP_VERSION } from './version'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
+/** fetch() rejects with TypeError('Failed to fetch'/'NetworkError') only
+ * for real network failures; other TypeErrors mean a parsing bug, not an
+ * unreachable backend. */
+function isFetchNetworkError(err: unknown): boolean {
+  return err instanceof TypeError && /fetch|network/i.test(err.message)
+}
+
 function App() {
   const t = useT()
 
@@ -89,8 +96,7 @@ function App() {
       setResults(await resultsResponse.json())
       setHistoryVersion((version) => version + 1)
     } catch (err) {
-      if (err instanceof TypeError) {
-        // fetch() rejects with TypeError when the server cannot be reached
+      if (isFetchNetworkError(err)) {
         setError(t.app.backendUnreachable(API_BASE_URL))
       } else {
         setError(err instanceof Error ? err.message : t.app.genericError)
@@ -127,8 +133,7 @@ function App() {
       )
       setUrl(data.scan.url)
     } catch (err) {
-      if (err instanceof TypeError) {
-        // fetch() rejects with TypeError when the server cannot be reached
+      if (isFetchNetworkError(err)) {
         setError(t.app.backendUnreachable(API_BASE_URL))
       } else {
         setError(err instanceof Error ? err.message : t.app.genericError)
