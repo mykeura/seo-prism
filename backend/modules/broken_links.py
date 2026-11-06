@@ -128,7 +128,15 @@ class BrokenLinksModule:
         checked_resources: Set[str] = set()
         for resource in all_resources:
             resource_url = resource['url']
-            normalized_url = normalize_url(resource_url)
+            try:
+                normalized_url = normalize_url(resource_url)
+            except ValueError:
+                # Unparseable URL (e.g. a broken IPv6 literal): urlparse's
+                # ValueError must not abort the analysis. The crawler keys
+                # the failed-fetch result by the raw URL, so the status-map
+                # lookup below still reports it as unreachable; if it was
+                # never verified it is skipped like any unverified resource.
+                normalized_url = resource_url
             
             if normalized_url in checked_resources:
                 continue
