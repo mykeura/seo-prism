@@ -3,7 +3,7 @@
 
 // Hosts the backend treats as local (see backend/core/url_utils.is_local):
 // they are served over plain http far more often than not.
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|[^/:]+\.(test|local)|192\.168\.[^/:]+|10\.[^/:]+)(:\d+)?(\/|$)/i
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|[^/:]+\.(test|local)|192\.168\.[^/:]+|10\.[^/:]+|172\.(1[6-9]|2\d|3[01])\.[^/:]+)(:\d+)?(\/|$)/i
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 
