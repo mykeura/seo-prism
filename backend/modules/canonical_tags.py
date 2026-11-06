@@ -96,8 +96,12 @@ class CanonicalTagsModule:
             if soup:
                 canonical_tag = soup.find('link', rel='canonical')
                 if canonical_tag and canonical_tag.get('href'):
+                    # Resolve relatives against the raw effective base:
+                    # 'url' is normalized (trailing slash dropped), so
+                    # urljoin('ex.com/blog', 'post-2') would escape /blog/.
                     canonical_map[normalized_page_url] = self._normalize_url(
-                        urljoin(url, canonical_tag.get('href', '').strip())
+                        urljoin(page.get('base_url') or url,
+                                canonical_tag.get('href', '').strip())
                     )
         
         visited_canonicals: Set[str] = set()
@@ -131,7 +135,7 @@ class CanonicalTagsModule:
                     })
                     continue
                 
-                canonical_url = urljoin(page_url, canonical_href)
+                canonical_url = urljoin(page.get('base_url') or page_url, canonical_href)
                 
                 normalized_canonical = self._normalize_url(canonical_url)
                 normalized_page_url = self._normalize_url(page_url)

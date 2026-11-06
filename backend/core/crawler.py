@@ -355,7 +355,7 @@ class Crawler:
                 # Decoding and BeautifulSoup parsing are CPU-bound; a
                 # multi-MB page would stall the whole event loop (including
                 # /health) if done inline, so they run in a worker thread.
-                html, internal_links, all_resources = await asyncio.to_thread(
+                html, internal_links, all_resources, link_base = await asyncio.to_thread(
                     self._decode_and_extract_links,
                     raw_body[:_MAX_HTML_BODY_BYTES],
                     response.charset,
@@ -366,7 +366,11 @@ class Crawler:
                     'status': status,
                     'links': internal_links,
                     'resources': all_resources,
-                    'html': html
+                    'html': html,
+                    # Raw effective base (final URL + <base href>): modules
+                    # resolving relative URLs need it, the normalized 'url'
+                    # loses the trailing slash that urljoin() requires.
+                    'base_url': link_base,
                 }
                 if redirected:
                     result.update({
@@ -411,8 +415,17 @@ class Crawler:
         )
         html = dammit.unicode_markup or ''
         soup = BeautifulSoup(html, 'html.parser')
-        internal_links, all_resources = self._extract_links(soup, base_url)
-        return html, internal_links, all_resources
+        link_base = self._document_base(soup, base_url)
+        internal_links, all_resources = self._extract_links(soup, link_base)
+        return html, internal_links, all_resources, link_base
+
+    @staticmethod
+    def _document_base(soup: BeautifulSoup, base_url: str) -> str:
+        """Effective base URL: <base href> overrides the document URL."""
+        base_tag = soup.find('base', href=True)
+        if base_tag:
+            return resolve_relative_url(base_url, base_tag['href'].strip())
+        return base_url
 
     def _extract_links(self, soup: BeautifulSoup, base_url: str) -> tuple[List[str], List[Dict]]:
         """
@@ -430,19 +443,13 @@ class Crawler:
         internal_links = []
         all_resources = []
 
-        # <base href> overrides the document URL when resolving relatives.
-        link_base = base_url
-        base_tag = soup.find('base', href=True)
-        if base_tag:
-            link_base = resolve_relative_url(base_url, base_tag['href'].strip())
-
         for link in soup.find_all('a', href=True):
             href = link['href'].strip()
 
             if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:'):
                 continue
 
-            absolute_url = resolve_relative_url(link_base, href)
+            absolute_url = resolve_relative_url(base_url, href)
             
             all_resources.append({
                 'url': absolute_url,
@@ -456,7 +463,7 @@ class Crawler:
         for img in soup.find_all('img', src=True):
             src = img['src'].strip()
             if src:
-                absolute_url = resolve_relative_url(link_base, src)
+                absolute_url = resolve_relative_url(base_url, src)
                 alt = img.get('alt', '').strip()
                 all_resources.append({
                     'url': absolute_url,
@@ -468,7 +475,7 @@ class Crawler:
         for link_tag in soup.find_all('link', href=True):
             href = link_tag['href'].strip()
             if href:
-                absolute_url = resolve_relative_url(link_base, href)
+                absolute_url = resolve_relative_url(base_url, href)
                 all_resources.append({
                     'url': absolute_url,
                     'type': link_tag.get('rel', [''])[0] if link_tag.get('rel') else 'link',
@@ -478,7 +485,7 @@ class Crawler:
         for script in soup.find_all('script', src=True):
             src = script['src'].strip()
             if src:
-                absolute_url = resolve_relative_url(link_base, src)
+                absolute_url = resolve_relative_url(base_url, src)
                 all_resources.append({
                     'url': absolute_url,
                     'type': 'script',
