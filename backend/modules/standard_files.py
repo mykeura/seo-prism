@@ -103,12 +103,14 @@ class StandardFilesModule:
             security_url = f"{base_domain}/.well-known/security.txt"
             security_alt_url = f"{base_domain}/security.txt"
             
-            security_found = await self._check_file_with_fallback(session, security_url)
-            if not security_found:
-                security_found = await self._check_file_with_fallback(session, security_alt_url)
+            if await self._check_file_with_fallback(session, security_url):
+                found_url = security_url
+            elif await self._check_file_with_fallback(session, security_alt_url):
+                found_url = security_alt_url
+            else:
+                found_url = None
 
-            if security_found:
-                found_url = security_url if await self._check_file_with_fallback(session, security_url) else security_alt_url
+            if found_url:
                 issue = {
                     'issue_type': 'security_txt_found',
                     'url': found_url,
