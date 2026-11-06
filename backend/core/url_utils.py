@@ -9,6 +9,12 @@ from typing import Tuple, Optional
 
 _DNS_LABEL = re.compile(r'^[a-z0-9-]+$')
 
+_LOCAL_NETWORKS = (
+    ipaddress.ip_network('10.0.0.0/8'),
+    ipaddress.ip_network('172.16.0.0/12'),
+    ipaddress.ip_network('192.168.0.0/16'),
+)
+
 
 def _validate_hostname(domain: str) -> str:
     """Validate an IP literal or DNS hostname and return its normalized form."""
@@ -107,21 +113,22 @@ def is_local(url: str) -> bool:
         parsed = urlparse(url)
         domain = parsed.hostname.lower() if parsed.hostname else ""
         
-        if domain in ['localhost', '127.0.0.1', '::1']:
+        if domain == 'localhost':
             return True
-        
+
         if domain.endswith('.test') or domain.endswith('.local'):
             return True
-        
-        if domain.startswith('192.168.') or domain.startswith('10.'):
-            return True
-        
-        if domain.startswith('172.'):
-            parts = domain.split('.')
-            if len(parts) >= 2 and 16 <= int(parts[1]) <= 31:
-                return True
-        
-        return False
+
+        try:
+            ip = ipaddress.ip_address(domain)
+        except ValueError:
+            return False
+
+        return (
+            ip.is_loopback
+            or ip.is_link_local
+            or any(ip in network for network in _LOCAL_NETWORKS)
+        )
     
     except Exception:
         return False
