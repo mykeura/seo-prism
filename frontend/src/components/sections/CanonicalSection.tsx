@@ -25,7 +25,9 @@ type CanonicalTab = 'all' | 'chains' | '404' | 'redirect' | 'variations' | 'miss
 export function CanonicalSection({ issues }: { issues: Issue[] }) {
   const t = useT()
   const [canonicalTab, setCanonicalTab] = useState<CanonicalTab>('all')
-  const pagination = usePagination()
+  // One pagination for all six tabs: reset it on tab switch and when the
+  // underlying issue set changes (new scan results).
+  const pagination = usePagination(5, 10, canonicalTab + ':' + issues.length)
 
   const canonicalIssues = getCanonicalIssues(issues)
   const canonicalChains = getCanonicalChains(canonicalIssues)
