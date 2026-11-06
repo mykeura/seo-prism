@@ -307,7 +307,9 @@ class SEOReportPDFGenerator:
     def _shorten(text: str, max_len: int) -> str:
         """Middle-truncate long URLs for the page header, dropping any
         character the built-in Helvetica fonts cannot render."""
-        text = SEOReportPDFGenerator._pdf_text(text)
+        # Canvas drawString does not interpret XML entities: _pdf_text's
+        # escaping would print '&' in a URL literally as '&amp;'.
+        text = SEOReportPDFGenerator._strip_unencodable(text)
         if len(text) <= max_len:
             return text
         half = max_len // 2 - 2
