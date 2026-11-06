@@ -4,6 +4,7 @@
 import { Card } from './ui/card'
 import { GradeGauge } from './GradeGauge'
 import { SeverityBar, countBySeverity } from './SeverityBar'
+import { formatDateTime } from '../lib/utils'
 import { useT } from '../i18n'
 import type { ScanResults, SEOGrade } from '../types'
 
@@ -46,7 +47,7 @@ export function ScanOverview({ results, seoGrade }: ScanOverviewProps) {
               {results.scan.url}
             </a>
             <p className="mt-1 text-sm text-muted-foreground">
-              {t.summary.scanTime}: {new Date(results.scan.timestamp).toLocaleString()}
+              {t.summary.scanTime}: {formatDateTime(results.scan.timestamp)}
             </p>
           </div>
 

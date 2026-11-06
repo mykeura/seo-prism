@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faClockRotateLeft, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
-import { cn } from '../lib/utils'
+import { cn, formatDateTime } from '../lib/utils'
 import { useScanHistory } from '../hooks/useScanHistory'
 import { getGradeColor } from '../issueMeta'
 import { useT } from '../i18n'
@@ -80,7 +80,7 @@ export function ScanHistory({ apiBaseUrl, loading, refreshKey, onLoadScan }: Sca
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-[13px] text-primary-300">{scan.url}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {new Date(scan.scan_date).toLocaleString()}
+                      {formatDateTime(scan.scan_date)}
                     </span>
                   </span>
                   <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
