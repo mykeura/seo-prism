@@ -112,7 +112,7 @@ TRANSLATIONS = {
 
 IMPACT_TEMPLATES = {
     'es': {
-        'broken_links': {
+        'broken_link': {
             'impact': 'Los enlaces rotos deterioran la experiencia del usuario y dañan la autoridad del dominio. Google penaliza sitios con enlaces que retornan errores 404/500.',
             'priority_note': '⚠️ PRIORIDAD: ALTA\nLos enlaces rotos deben corregirse inmediatamente para evitar pérdida de tráfico y autoridad en Google.'
         },
@@ -159,10 +159,6 @@ IMPACT_TEMPLATES = {
         'duplicate_description': {
             'impact': 'Las meta descriptions duplicadas reducen la efectividad de cada página en resultados de búsqueda.',
             'priority_note': '⚠️ PRIORIDAD: BAJA\nLas meta descriptions duplicadas deben hacerse únicas.'
-        },
-        'missing_alt_tag': {
-            'impact': 'Las imágenes sin alt text no son accesibles para usuarios con discapacidad visual y no ayudan al SEO de imágenes.',
-            'priority_note': '⚠️ PRIORIDAD: MEDIA\nTodas las imágenes deben tener alt text descriptivo.'
         },
         'missing_alt_text': {
             'impact': 'Las imágenes con alt text vacío no proporcionan información ni accesibilidad.',
@@ -252,7 +248,7 @@ IMPACT_TEMPLATES = {
             'impact': 'Las páginas huérfanas no son descubiertas por Google mediante rastreo, afectando su indexación.',
             'priority_note': '⚠️ PRIORIDAD: MEDIA\nLas páginas huérfanas deben tener enlaces entrantes para ser descubiertas.'
         },
-        'missing_json_ld': {
+        'missing_structured_data': {
             'impact': 'Sin JSON-LD, Google tiene información limitada sobre el contenido estructurado.',
             'priority_note': '⚠️ PRIORIDAD: BAJA\nDebe implementarse JSON-LD para mejorar la comprensión del contenido.'
         },
@@ -276,10 +272,6 @@ IMPACT_TEMPLATES = {
             'impact': 'JSON-LD inválido es ignorado completamente por Google.',
             'priority_note': '⚠️ PRIORIDAD: ALTA\nLos JSON-LD deben tener sintaxis JSON válida.'
         },
-        'missing_microdata': {
-            'impact': 'Sin microdata, Google tiene información limitada sobre el contenido estructurado.',
-            'priority_note': '⚠️ PRIORIDAD: BAJA\nDebe considerarse implementar microdata para mejor comprensión.'
-        },
         'microdata_missing_type': {
             'impact': 'Microdata sin itemscope/itemtype no es interpretado correctamente.',
             'priority_note': '⚠️ PRIORIDAD: ALTA\nEl microdata debe tener itemscope/itemtype válido.'
@@ -287,10 +279,6 @@ IMPACT_TEMPLATES = {
         'microdata_unknown_type': {
             'impact': 'Tipos microdata desconocidos no son reconocidos por Google.',
             'priority_note': '⚠️ PRIORIDAD: MEDIA\nLos tipos microdata deben usar esquemas válidos.'
-        },
-        'missing_rdfa': {
-            'impact': 'Sin RDFa, Google tiene información limitada sobre el contenido estructurado.',
-            'priority_note': '⚠️ PRIORIDAD: BAJA\nDebe considerarse implementar RDFa para mejor comprensión.'
         },
         'rdfa_unknown_type': {
             'impact': 'Tipos RDFa desconocidos no son reconocidos por Google.',
@@ -302,7 +290,7 @@ IMPACT_TEMPLATES = {
         },
     },
     'en': {
-        'broken_links': {
+        'broken_link': {
             'impact': 'Broken links degrade user experience and damage domain authority. Google penalizes sites with returning 404/500 errors.',
             'priority_note': '⚠️ PRIORITY: HIGH\nBroken links must be corrected immediately to avoid traffic loss and authority damage.'
         },
@@ -349,10 +337,6 @@ IMPACT_TEMPLATES = {
         'duplicate_description': {
             'impact': 'Duplicate meta descriptions reduce the effectiveness of each page in search results.',
             'priority_note': '⚠️ PRIORITY: LOW\nDuplicate meta descriptions must be made unique.'
-        },
-        'missing_alt_tag': {
-            'impact': 'Images without alt text are not accessible to visually impaired users and don\'t help image SEO.',
-            'priority_note': '⚠️ PRIORITY: MEDIUM\nAll images must have descriptive alt text.'
         },
         'missing_alt_text': {
             'impact': 'Images with empty alt text provide no information or accessibility.',
@@ -442,7 +426,7 @@ IMPACT_TEMPLATES = {
             'impact': 'Orphan pages are not discovered by Google through crawling, affecting their indexing.',
             'priority_note': '⚠️ PRIORITY: MEDIUM\nOrphan pages must have incoming links to be discovered.'
         },
-        'missing_json_ld': {
+        'missing_structured_data': {
             'impact': 'Without JSON-LD, Google has limited information about structured content.',
             'priority_note': '⚠️ PRIORITY: LOW\nJSON-LD should be implemented to improve content understanding.'
         },
@@ -466,10 +450,6 @@ IMPACT_TEMPLATES = {
             'impact': 'Invalid JSON-LD is completely ignored by Google.',
             'priority_note': '⚠️ PRIORITY: HIGH\nJSON-LD must have valid JSON syntax.'
         },
-        'missing_microdata': {
-            'impact': 'Without microdata, Google has limited information about structured content.',
-            'priority_note': '⚠️ PRIORITY: LOW\nMicrodata should be considered for better content understanding.'
-        },
         'microdata_missing_type': {
             'impact': 'Microdata without itemscope/itemtype is not interpreted correctly.',
             'priority_note': '⚠️ PRIORITY: HIGH\nMicrodata must have valid itemscope/itemtype.'
@@ -477,10 +457,6 @@ IMPACT_TEMPLATES = {
         'microdata_unknown_type': {
             'impact': 'Unknown microdata types are not recognized by Google.',
             'priority_note': '⚠️ PRIORITY: MEDIUM\nMicrodata types must use valid schemas.'
-        },
-        'missing_rdfa': {
-            'impact': 'Without RDFa, Google has limited information about structured content.',
-            'priority_note': '⚠️ PRIORITY: LOW\nRDFa should be considered for better content understanding.'
         },
         'rdfa_unknown_type': {
             'impact': 'Unknown RDFa types are not recognized by Google.',
@@ -577,6 +553,7 @@ ISSUE_TYPE_LABELS = {
         'hreflang_missing_canonical': 'Hreflang Without Canonical Tag',
         'orphan_page': 'Orphan Page',
         'missing_structured_data': 'Missing Structured Data',
+        'spa_detected': 'JavaScript-Rendered Site (SPA)',
         'json_ld_invalid_json': 'Invalid JSON-LD',
         'json_ld_missing_type': 'JSON-LD Missing Type',
         'json_ld_unknown_type': 'Unknown JSON-LD Type',
@@ -637,6 +614,7 @@ ISSUE_TYPE_LABELS = {
         'hreflang_missing_canonical': 'Hreflang sin etiqueta canónica',
         'orphan_page': 'Página huérfana',
         'missing_structured_data': 'Faltan datos estructurados',
+        'spa_detected': 'Sitio renderizado con JavaScript (SPA)',
         'json_ld_invalid_json': 'JSON-LD inválido',
         'json_ld_missing_type': 'JSON-LD sin tipo',
         'json_ld_unknown_type': 'Tipo de JSON-LD desconocido',
