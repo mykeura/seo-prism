@@ -42,6 +42,11 @@ _FRAMEWORK_SCRIPT_RE = re.compile(
 
 _NOSCRIPT_WARNING_RE = re.compile(r'javascript', re.IGNORECASE)
 
+# Visible-text budget under which a framework page counts as an app
+# shell: a real SSR page carries far more than this; an unrendered mount
+# point contributes almost nothing.
+_SHELL_TEXT_CHARS = 500
+
 
 class SpaDetectionModule:
     """Module to warn when a site looks JavaScript-rendered (SPA)."""
@@ -115,17 +120,24 @@ class SpaDetectionModule:
             html: Raw HTML of the page
 
         Returns:
-            True when a framework fingerprint, an empty root container or a
-            noscript JavaScript warning is present
+            True when the page shows an empty root container or a noscript
+            JavaScript warning, or a framework fingerprint together with
+            near-empty visible content (the app-shell signature)
         """
         lowered = html.lower()
-        if any(marker in lowered for marker in _FRAMEWORK_MARKERS):
-            return True
-        if _FRAMEWORK_SCRIPT_RE.search(html):
+        soup = BeautifulSoup(html, 'html.parser')
+
+        if self._has_empty_root_container(soup) or self._has_noscript_warning(soup):
             return True
 
-        soup = BeautifulSoup(html, 'html.parser')
-        return self._has_empty_root_container(soup) or self._has_noscript_warning(soup)
+        # A framework fingerprint alone does not prove client rendering:
+        # Next.js/Nuxt/Angular emit __NEXT_DATA__/__NUXT__/ng-version even
+        # in fully server-side rendered HTML. The marker only counts when
+        # the page also shows the real symptom — almost no visible text.
+        if not any(marker in lowered for marker in _FRAMEWORK_MARKERS) \
+                and not _FRAMEWORK_SCRIPT_RE.search(html):
+            return False
+        return len(soup.get_text(' ', strip=True)) < _SHELL_TEXT_CHARS
 
     def _has_empty_root_container(self, soup: BeautifulSoup) -> bool:
         """
