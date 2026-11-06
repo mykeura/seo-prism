@@ -118,7 +118,13 @@ class Crawler:
             return urls
         allowed = []
         for url in urls:
-            if host_key(url) != self._robots_host:
+            try:
+                if host_key(url) != self._robots_host:
+                    allowed.append(url)
+                    continue
+            except ValueError:
+                # Malformed port/host: not our host, let the fetch fail
+                # on its own instead of aborting the whole scan.
                 allowed.append(url)
                 continue
             rules = await self._robots.rules_for(url)
@@ -136,9 +142,13 @@ class Crawler:
         """
         if self._robots is None or self._robots_host is None:
             return
-        if host_key(url) != self._robots_host:
+        try:
+            if host_key(url) != self._robots_host:
+                return
+            delay = (await self._robots.rules_for(url)).delay_for(url)
+        except ValueError:
+            # Malformed port/host: unpaced; the fetch fails on its own.
             return
-        delay = (await self._robots.rules_for(url)).delay_for(url)
         if not delay:
             return
         lock = self._pacing_locks.setdefault(self._robots_host, asyncio.Lock())
