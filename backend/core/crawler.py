@@ -53,7 +53,6 @@ class Crawler:
         self.robots_skipped_urls: Set[str] = set()
 
         self._robots: Optional[RobotsCache] = None
-        self._robots_host: Optional[HostKey] = None
         self._host_next_allowed: Dict[HostKey, float] = {}
         self._pacing_locks: Dict[HostKey, asyncio.Lock] = {}
 
@@ -110,24 +109,26 @@ class Crawler:
     async def _filter_allowed(self, urls: List[str]) -> List[str]:
         """Drop URLs robots.txt disallows for this crawler, counting each skip.
 
-        Only the crawled host's robots.txt is consulted: URLs pointing
-        elsewhere pass through untouched so no third-party robots.txt is
-        ever fetched.
+        Every host treated as internal (apex<->www, http<->https, default
+        ports) gets its own robots.txt consulted through the shared cache.
+        Third-party hosts pass through untouched so their robots.txt is
+        never fetched.
         """
-        if self._robots is None or self._robots_host is None:
+        if self._robots is None:
             return urls
         allowed = []
         for url in urls:
-            try:
-                if host_key(url) != self._robots_host:
-                    allowed.append(url)
-                    continue
-            except ValueError:
-                # Malformed port/host: not our host, let the fetch fail
-                # on its own instead of aborting the whole scan.
+            if not self._is_same_domain(url):
+                # Third-party URL: no robots.txt is fetched for it.
                 allowed.append(url)
                 continue
-            rules = await self._robots.rules_for(url)
+            try:
+                rules = await self._robots.rules_for(url)
+            except ValueError:
+                # Malformed port/host: let the fetch fail on its own
+                # instead of aborting the whole scan.
+                allowed.append(url)
+                continue
             if rules.can_fetch(url):
                 allowed.append(url)
             else:
@@ -137,27 +138,26 @@ class Crawler:
     async def _pace(self, url: str) -> None:
         """Wait so consecutive requests to one host keep its Crawl-delay.
 
-        No-op unless the host's robots.txt defines a pause; hosts without
-        one keep the current unpaced behaviour.
+        Every internal host is paced by its own robots.txt rules; external
+        hosts and hosts without a delay keep the unpaced behaviour.
         """
-        if self._robots is None or self._robots_host is None:
+        if self._robots is None or not self._is_same_domain(url):
             return
         try:
-            if host_key(url) != self._robots_host:
-                return
+            key = host_key(url)
             delay = (await self._robots.rules_for(url)).delay_for(url)
         except ValueError:
             # Malformed port/host: unpaced; the fetch fails on its own.
             return
         if not delay:
             return
-        lock = self._pacing_locks.setdefault(self._robots_host, asyncio.Lock())
+        lock = self._pacing_locks.setdefault(key, asyncio.Lock())
         async with lock:
             loop = asyncio.get_running_loop()
-            wait = self._host_next_allowed.get(self._robots_host, 0.0) - loop.time()
+            wait = self._host_next_allowed.get(key, 0.0) - loop.time()
             if wait > 0:
                 await asyncio.sleep(wait)
-            self._host_next_allowed[self._robots_host] = loop.time() + delay
+            self._host_next_allowed[key] = loop.time() + delay
 
     async def _fetch_resource(self, url: str) -> Optional[Dict]:
         """
@@ -335,10 +335,8 @@ class Crawler:
                     except ValueError:
                         pass
                     if self._robots is not None:
-                        new_host = host_key(final_url)
-                        if new_host != self._robots_host:
-                            self._robots_host = new_host
-                            await self._robots.rules_for(final_url)
+                        # Warm the rules cache for the adopted origin.
+                        await self._robots.rules_for(final_url)
                 
                 soup = BeautifulSoup(html, 'html.parser')
                 # Relative links resolve against the raw final URL: the
@@ -476,7 +474,6 @@ class Crawler:
             # Fetched once per host and cached; a missing or unreachable
             # robots.txt yields allow-all rules, so the scan proceeds.
             self._robots = RobotsCache(self.session, _USER_AGENT)
-            self._robots_host = host_key(self.base_url)
             await self._robots.rules_for(self.base_url)
 
         while urls_to_visit and len(results) < max_pages:
