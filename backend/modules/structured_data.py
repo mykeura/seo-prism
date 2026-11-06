@@ -8,6 +8,12 @@ from core.soup import soup_for
 from database import Database
 
 
+def _json_ld_type(value) -> bool:
+    """Match type="application/ld+json" case-insensitively, tolerating
+    parameters ('; charset=utf-8') and surrounding whitespace."""
+    return bool(value) and value.split(';')[0].strip().lower() == 'application/ld+json'
+
+
 class StructuredDataModule:
     """Module to validate Schema/Structured Data (JSON-LD, Microdata, RDFa)."""
     
@@ -111,7 +117,7 @@ class StructuredDataModule:
             soup = soup_for(page)
             
             json_ld_issues = self._analyze_json_ld(soup, page_url)
-            json_ld_found = bool(soup.find('script', attrs={'type': 'application/ld+json'}))
+            json_ld_found = bool(soup.find('script', attrs={'type': _json_ld_type}))
             
             microdata_issues = self._analyze_microdata(soup, page_url)
             microdata_found = soup.find(attrs={'itemscope': True})
@@ -157,7 +163,7 @@ class StructuredDataModule:
         """
         issues = []
         
-        json_ld_scripts = soup.find_all('script', attrs={'type': 'application/ld+json'})
+        json_ld_scripts = soup.find_all('script', attrs={'type': _json_ld_type})
         
         if not json_ld_scripts:
             return issues
@@ -336,16 +342,23 @@ class StructuredDataModule:
                 })
                 continue
             
-            schema_type = itemtype.split('/')[-1]
-            
-            if schema_type not in self.SCHEMA_TYPES:
-                issues.append({
-                    'issue_type': 'microdata_unknown_type',
-                    'url': page_url,
-                    'source_page': page_url,
-                    'description': f'Unknown microdata type: {schema_type}',
-                    'severity': 'medium'
-                })
+            # itemtype is a space-separated list of type URLs per the
+            # microdata spec; check every declared type, not just the
+            # last token of the raw attribute.
+            schema_types = [
+                declared.rstrip('/').rsplit('/', 1)[-1]
+                for declared in itemtype.split()
+            ]
+
+            for schema_type in schema_types:
+                if schema_type not in self.SCHEMA_TYPES:
+                    issues.append({
+                        'issue_type': 'microdata_unknown_type',
+                        'url': page_url,
+                        'source_page': page_url,
+                        'description': f'Unknown microdata type: {schema_type}',
+                        'severity': 'medium'
+                    })
         
         return issues
     
@@ -373,15 +386,21 @@ class StructuredDataModule:
             if not typeof_value:
                 continue
             
-            schema_type = typeof_value.split(':')[-1]
-            
-            if schema_type not in self.SCHEMA_TYPES:
-                issues.append({
-                    'issue_type': 'rdfa_unknown_type',
-                    'url': page_url,
-                    'source_page': page_url,
-                    'description': f'Unknown RDFa type: {schema_type}',
-                    'severity': 'medium'
-                })
+            # typeof is a space-separated list of terms/CURIEs/URLs per
+            # the RDFa spec; check every declared type.
+            schema_types = [
+                declared.rstrip('/').rsplit(':', 1)[-1].rsplit('/', 1)[-1]
+                for declared in typeof_value.split()
+            ]
+
+            for schema_type in schema_types:
+                if schema_type not in self.SCHEMA_TYPES:
+                    issues.append({
+                        'issue_type': 'rdfa_unknown_type',
+                        'url': page_url,
+                        'source_page': page_url,
+                        'description': f'Unknown RDFa type: {schema_type}',
+                        'severity': 'medium'
+                    })
         
         return issues
