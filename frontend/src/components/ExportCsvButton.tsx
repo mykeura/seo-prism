@@ -37,7 +37,9 @@ export function ExportCsvButton({ issues, filename }: ExportCsvButtonProps) {
     link.href = URL.createObjectURL(blob)
     link.download = filename
     link.click()
-    URL.revokeObjectURL(link.href)
+    // Revoking in the same tick can abort the download (Firefox): let the
+    // browser consume the blob URL first.
+    setTimeout(() => URL.revokeObjectURL(link.href))
   }
 
   return (
