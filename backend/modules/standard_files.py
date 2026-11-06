@@ -5,8 +5,13 @@ import aiohttp
 from typing import List, Dict, Optional
 from urllib.parse import urlparse, urljoin
 from bs4 import BeautifulSoup
+from core.crawler import _USER_AGENT
 from core.net_guard import NetworkGuard, build_connector
 from database import Database
+
+# The module's requests used to go out with aiohttp's default UA, which
+# WAFs routinely 403; identify as the crawler itself.
+_HEADERS = {'User-Agent': _USER_AGENT}
 
 
 class StandardFilesModule:
@@ -101,7 +106,7 @@ class StandardFilesModule:
             security_found = await self._check_file_with_fallback(session, security_url)
             if not security_found:
                 security_found = await self._check_file_with_fallback(session, security_alt_url)
-            
+
             if security_found:
                 found_url = security_url if await self._check_file_with_fallback(session, security_url) else security_alt_url
                 issue = {
@@ -226,14 +231,14 @@ class StandardFilesModule:
             True if file exists, False otherwise
         """
         try:
-            async with session.head(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.head(url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 if response.status == 200:
                     return True
         except Exception:
             pass
-        
+
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.get(url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 return response.status == 200
         except Exception:
             return False
@@ -285,7 +290,7 @@ class StandardFilesModule:
         
         robots_url = f"{base_domain}/robots.txt"
         try:
-            async with session.get(robots_url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.get(robots_url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 if response.status == 200:
                     content = await response.text()
                     for line in content.split('\n'):
@@ -305,7 +310,7 @@ class StandardFilesModule:
             pass
         
         try:
-            async with session.get(base_url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.get(base_url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 if response.status == 200:
                     content_type = response.headers.get('Content-Type', '')
                     if 'text/html' in content_type:
