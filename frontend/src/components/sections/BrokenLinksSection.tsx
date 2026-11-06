@@ -16,7 +16,9 @@ import type { ScanResults } from '../../types'
 export function BrokenLinksSection({ results }: { results: ScanResults }) {
   const t = useT()
   const [activeTab, setActiveTab] = useState<'internal' | 'external'>('internal')
-  const pagination = usePagination()
+  // scan.id is available here (unlike sections that only get issues):
+  // it resets pagination even when two scans return the same count.
+  const pagination = usePagination(5, 10, activeTab + ':' + results.scan.id)
 
   const brokenLinkIssues = getBrokenLinkIssues(results.issues)
   const internalLinks = getInternalLinks(brokenLinkIssues, results.scan.url)

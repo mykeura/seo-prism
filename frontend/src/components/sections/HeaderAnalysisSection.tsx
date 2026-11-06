@@ -18,9 +18,10 @@ type HeaderAnalysisTab = 'all' | 'hierarchy' | 'h1'
 export function HeaderAnalysisSection({ issues }: { issues: Issue[] }) {
   const t = useT()
   const [headerAnalysisTab, setHeaderAnalysisTab] = useState<HeaderAnalysisTab>('all')
-  const headersPagination = usePagination()
-  const hierarchyPagination = usePagination()
-  const h1Pagination = usePagination()
+  // Each tab owns its pagination; a fresh result set resets all three.
+  const headersPagination = usePagination(5, 10, issues.length)
+  const hierarchyPagination = usePagination(5, 10, issues.length)
+  const h1Pagination = usePagination(5, 10, issues.length)
 
   const headerIssues = getHeaderIssues(issues)
   const headerHierarchyIssues = getHeaderHierarchyIssues(issues)

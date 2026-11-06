@@ -13,7 +13,7 @@ import type { Issue } from '../../types'
 
 export function MetaRobotsSection({ issues }: { issues: Issue[] }) {
   const t = useT()
-  const pagination = usePagination()
+  const pagination = usePagination(5, 10, issues.length)
 
   const metaRobotsIssues = getMetaRobotsIssues(issues)
 

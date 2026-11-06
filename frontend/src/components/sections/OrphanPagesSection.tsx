@@ -13,7 +13,7 @@ import type { Issue } from '../../types'
 
 export function OrphanPagesSection({ issues }: { issues: Issue[] }) {
   const t = useT()
-  const pagination = usePagination()
+  const pagination = usePagination(5, 10, issues.length)
 
   const orphanPagesIssues = getOrphanPagesIssues(issues)
 

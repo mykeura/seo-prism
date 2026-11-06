@@ -13,7 +13,7 @@ import type { Issue } from '../../types'
 
 export function StandardFilesSection({ issues }: { issues: Issue[] }) {
   const t = useT()
-  const pagination = usePagination()
+  const pagination = usePagination(5, 10, issues.length)
 
   const standardFilesIssues = getStandardFilesIssues(issues)
   const isFound = (type: string) => type.endsWith('_found')

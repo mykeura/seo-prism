@@ -13,7 +13,7 @@ import type { Issue } from '../../types'
 
 export function ImagesAltSection({ issues }: { issues: Issue[] }) {
   const t = useT()
-  const pagination = usePagination()
+  const pagination = usePagination(5, 10, issues.length)
 
   const missingAltTagIssues = getMissingAltTagIssues(issues)
 

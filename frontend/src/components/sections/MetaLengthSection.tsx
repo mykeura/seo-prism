@@ -16,7 +16,7 @@ import type { Issue } from '../../types'
 export function MetaLengthSection({ issues }: { issues: Issue[] }) {
   const t = useT()
   const [metaLengthTab, setMetaLengthTab] = useState<'titles' | 'descriptions'>('titles')
-  const pagination = usePagination()
+  const pagination = usePagination(5, 10, metaLengthTab + ':' + issues.length)
 
   const metaLengthIssues = getMetaLengthIssues(issues)
   const titleLengthIssues = getTitleLengthIssues(metaLengthIssues)

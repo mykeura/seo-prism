@@ -16,7 +16,7 @@ import type { Issue } from '../../types'
 export function MetaTagsSection({ issues }: { issues: Issue[] }) {
   const t = useT()
   const [metaTab, setMetaTab] = useState<'titles' | 'descriptions'>('titles')
-  const pagination = usePagination()
+  const pagination = usePagination(5, 10, metaTab + ':' + issues.length)
 
   const metaTagsIssues = getMetaTagsIssues(issues)
   const missingTitles = getMissingTitles(metaTagsIssues)
