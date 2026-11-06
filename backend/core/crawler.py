@@ -5,7 +5,7 @@ import asyncio
 import aiohttp
 from typing import List, Dict, Set, Optional, Tuple
 from urllib.parse import urlparse, urljoin
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, UnicodeDammit
 from version import __version__
 from .net_guard import NetworkGuard, build_connector
 from .robots import HostKey, RobotsCache, host_key
@@ -27,6 +27,11 @@ _DNS_CACHE_TTL_SECONDS = 300
 # external URLs keeps the scan running long after the crawl "finished".
 _MAX_RESOURCES_TO_VERIFY = 500
 _MAX_EXTERNAL_LINKS_TO_VERIFY = 500
+
+# response.text() downloaded bodies without any byte cap: a single
+# multi-hundred-MB "text/html" payload grew memory unchecked. Anything
+# past 10 MB contributes no extra links worth parsing anyway.
+_MAX_HTML_BODY_BYTES = 10 * 1024 * 1024
 
 
 class Crawler:
@@ -330,7 +335,7 @@ class Crawler:
                         })
                     return result
                 
-                html = await response.text()
+                raw_body = await response.content.read(_MAX_HTML_BODY_BYTES + 1)
 
                 # The scan root may legitimately redirect to another origin
                 # (http -> https, apex -> www, a moved site): adopt the final
@@ -344,12 +349,14 @@ class Crawler:
                         # Warm the rules cache for the adopted origin.
                         await self._robots.rules_for(final_url)
                 
-                soup = BeautifulSoup(html, 'html.parser')
-                # Relative links resolve against the raw final URL: the
-                # normalized form drops the trailing slash and would turn
-                # /target/relative.html into /relative.html.
-                internal_links, all_resources = self._extract_links(
-                    soup, final_url_raw)
+                # Decoding and BeautifulSoup parsing are CPU-bound; a
+                # multi-MB page would stall the whole event loop (including
+                # /health) if done inline, so they run in a worker thread.
+                html, internal_links, all_resources = await asyncio.to_thread(
+                    self._decode_and_extract_links,
+                    raw_body[:_MAX_HTML_BODY_BYTES],
+                    response.charset,
+                    final_url_raw)
                 
                 result = {
                     'url': final_url,
@@ -386,6 +393,24 @@ class Crawler:
                 'error': str(e)
             }
     
+    def _decode_and_extract_links(self, raw_body: bytes,
+                                  charset: Optional[str], base_url: str):
+        """Decode a page body and extract its links (runs off the loop).
+
+        Relative links resolve against the raw final URL: the normalized
+        form drops the trailing slash and would turn
+        /target/relative.html into /relative.html.
+        """
+        dammit = UnicodeDammit(
+            raw_body,
+            known_definite_encodings=[charset] if charset else [],
+            is_html=True,
+        )
+        html = dammit.unicode_markup or ''
+        soup = BeautifulSoup(html, 'html.parser')
+        internal_links, all_resources = self._extract_links(soup, base_url)
+        return html, internal_links, all_resources
+
     def _extract_links(self, soup: BeautifulSoup, base_url: str) -> tuple[List[str], List[Dict]]:
         """
         Extract all links and resources from a BeautifulSoup object.

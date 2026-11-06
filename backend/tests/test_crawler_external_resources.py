@@ -30,11 +30,26 @@ _PAGE = '''<!doctype html>
 </body></html>'''
 
 
+class _FakeContent:
+    """Mirrors aiohttp's response.content: read(n) yields body bytes."""
+
+    def __init__(self, body: str):
+        self._body = body.encode()
+
+    async def read(self, n=-1):
+        if n is None or n < 0:
+            n = len(self._body)
+        chunk, self._body = self._body[:n], self._body[n:]
+        return chunk
+
+
 class _FakeResponse:
     def __init__(self, status, body=''):
         self.status = status
         self._body = body
         self.headers = {'Content-Type': 'text/html'}
+        self.charset = 'utf-8'
+        self.content = _FakeContent(body)
 
     async def text(self):
         return self._body
