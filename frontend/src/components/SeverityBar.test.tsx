@@ -7,11 +7,11 @@ import { SeverityBar, countBySeverity } from './SeverityBar'
 import { issue } from '../test/fixtures'
 
 describe('countBySeverity', () => {
-  it('counts each severity and ignores unknown ones', () => {
+  it('counts each severity and buckets unknown ones as medium', () => {
     const counts = countBySeverity([
       issue('a', 'high'), issue('b', 'high'), issue('c', 'low'), issue('d', 'info'), issue('e', 'weird'),
     ])
-    expect(counts).toEqual({ high: 2, medium: 0, low: 1, info: 1 })
+    expect(counts).toEqual({ high: 2, medium: 1, low: 1, info: 1 })
   })
 })
 

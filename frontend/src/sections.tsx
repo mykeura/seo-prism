@@ -39,7 +39,7 @@ import {
   getStructuredDataIssues,
   getThinContentIssues,
 } from './filters'
-import { SEVERITY_ORDER, isSeverity, type Severity } from './issueMeta'
+import { SEVERITY_ORDER, effectiveSeverity, type Severity } from './issueMeta'
 import type { Translations } from './i18n/en'
 import type { Issue, ScanResults } from './types'
 
@@ -149,7 +149,7 @@ export interface SectionSummary {
 
 export function worstSeverity(issues: Issue[]): Severity | null {
   for (const severity of SEVERITY_ORDER) {
-    if (issues.some((issue) => issue.severity === severity)) return severity
+    if (issues.some((issue) => effectiveSeverity(issue.severity) === severity)) return severity
   }
   return null
 }
@@ -159,7 +159,7 @@ export function summarizeSections(results: ScanResults): SectionSummary[] {
     const issues = section.issues(results)
     return {
       id: section.id,
-      count: issues.filter((issue) => issue.severity !== 'info' && isSeverity(issue.severity)).length,
+      count: issues.filter((issue) => effectiveSeverity(issue.severity) !== 'info').length,
       worst: worstSeverity(issues),
     }
   })

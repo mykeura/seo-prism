@@ -56,6 +56,15 @@ export function isSeverity(value: string): value is Severity {
   return (SEVERITY_ORDER as readonly string[]).includes(value)
 }
 
+/**
+ * Severity used for counting/worst-case math. The API contract is a free
+ * string, so an unknown non-info severity is treated as medium — an
+ * actionable issue must never render the section as "clean".
+ */
+export function effectiveSeverity(value: string): Severity {
+  return isSeverity(value) ? value : 'medium'
+}
+
 const gradeColors: Record<string, string> = {
   A: 'text-success-300 border-success-400/25 bg-success-500/10',
   B: 'text-primary-300 border-primary-400/25 bg-primary-500/10',

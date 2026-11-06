@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
 import { cn } from '../lib/utils'
-import { SEVERITY_ORDER, severityFill, type Severity } from '../issueMeta'
+import { SEVERITY_ORDER, effectiveSeverity, severityFill, type Severity } from '../issueMeta'
 import { useT } from '../i18n'
 
 export type SeverityCounts = Record<Severity, number>
@@ -10,7 +10,7 @@ export type SeverityCounts = Record<Severity, number>
 export function countBySeverity(issues: { severity: string }[]): SeverityCounts {
   const counts: SeverityCounts = { high: 0, medium: 0, low: 0, info: 0 }
   for (const issue of issues) {
-    if (issue.severity in counts) counts[issue.severity as Severity] += 1
+    counts[effectiveSeverity(issue.severity)] += 1
   }
   return counts
 }
