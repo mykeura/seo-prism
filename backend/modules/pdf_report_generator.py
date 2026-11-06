@@ -509,13 +509,16 @@ class SEOReportPDFGenerator:
                     Paragraph(self._pdf_text(label), self.styles['metric_label'])]
 
         t = self.theme
-        metrics = Table([
-            card(scan.get('total_pages', 0), get_translation(lang, 'total_pages'), t['primary']) +
-            card(scan.get('total_issues', len(issues)), get_translation(lang, 'total_issues'), t['primary']) +
-            card(counts['high'], get_translation(lang, 'high_priority'), t['high']) +
-            card(counts['medium'], get_translation(lang, 'medium_priority'), t['medium']) +
+        # Each card() result is a list of flowables: kept whole it becomes
+        # one cell that stacks value over label. Concatenating them used to
+        # produce a flat 10-cell row overflowing the page.
+        metrics = Table([[
+            card(scan.get('total_pages', 0), get_translation(lang, 'total_pages'), t['primary']),
+            card(scan.get('total_issues', len(issues)), get_translation(lang, 'total_issues'), t['primary']),
+            card(counts['high'], get_translation(lang, 'high_priority'), t['high']),
+            card(counts['medium'], get_translation(lang, 'medium_priority'), t['medium']),
             card(counts['low'], get_translation(lang, 'low_priority'), t['low']),
-        ], colWidths=[self.CONTENT_W / 5.0] * 5)
+        ]], colWidths=[self.CONTENT_W / 5.0] * 5)
         metrics.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, -1), self.theme['card_bg']),
             ('BOX', (0, 0), (-1, -1), 0.75, self.theme['line']),
