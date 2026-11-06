@@ -43,139 +43,148 @@ class MetaRobotsModule:
             if not meta_robots:
                 continue
             
+            # Flatten and dedupe directives across every robots meta tag;
+            # Google's 'none' is exactly noindex + nofollow.
+            directives = []
+            seen = set()
             for meta in meta_robots:
                 content = meta.get('content', '').strip().lower()
-                
+
                 if not content:
                     continue
-                
-                directives = [d.strip() for d in content.split(',')]
-                
-                for directive in directives:
-                    if directive == 'noindex':
-                        issue = {
-                            'issue_type': 'meta_robots_noindex',
-                            'url': url,
-                            'source_page': url,
-                            'description': 'Page has meta robots noindex directive - will not be indexed by search engines',
-                            'severity': 'high'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_noindex',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='high'
-                        )
+
+                for directive in (d.strip() for d in content.split(',')):
+                    expanded = ('noindex', 'nofollow') if directive == 'none' else (directive,)
+                    for item in expanded:
+                        if item not in seen:
+                            seen.add(item)
+                            directives.append(item)
+
+            for directive in directives:
+                if directive == 'noindex':
+                    issue = {
+                        'issue_type': 'meta_robots_noindex',
+                        'url': url,
+                        'source_page': url,
+                        'description': 'Page has meta robots noindex directive - will not be indexed by search engines',
+                        'severity': 'high'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_noindex',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='high'
+                    )
                     
-                    elif directive == 'nofollow':
-                        issue = {
-                            'issue_type': 'meta_robots_nofollow',
-                            'url': url,
-                            'source_page': url,
-                            'description': 'Page has meta robots nofollow directive - links will not be followed by search engines',
-                            'severity': 'medium'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_nofollow',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='medium'
-                        )
+                elif directive == 'nofollow':
+                    issue = {
+                        'issue_type': 'meta_robots_nofollow',
+                        'url': url,
+                        'source_page': url,
+                        'description': 'Page has meta robots nofollow directive - links will not be followed by search engines',
+                        'severity': 'medium'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_nofollow',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='medium'
+                    )
                     
-                    elif directive == 'nosnippet':
-                        issue = {
-                            'issue_type': 'meta_robots_nosnippet',
-                            'url': url,
-                            'source_page': url,
-                            'description': 'Page has meta robots nosnippet directive - no snippet will be shown in search results',
-                            'severity': 'medium'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_nosnippet',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='medium'
-                        )
+                elif directive == 'nosnippet':
+                    issue = {
+                        'issue_type': 'meta_robots_nosnippet',
+                        'url': url,
+                        'source_page': url,
+                        'description': 'Page has meta robots nosnippet directive - no snippet will be shown in search results',
+                        'severity': 'medium'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_nosnippet',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='medium'
+                    )
                     
-                    elif directive == 'noarchive':
-                        issue = {
-                            'issue_type': 'meta_robots_noarchive',
-                            'url': url,
-                            'source_page': url,
-                            'description': 'Page has meta robots noarchive directive - no cached copy will be stored',
-                            'severity': 'info'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_noarchive',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='info'
-                        )
+                elif directive == 'noarchive':
+                    issue = {
+                        'issue_type': 'meta_robots_noarchive',
+                        'url': url,
+                        'source_page': url,
+                        'description': 'Page has meta robots noarchive directive - no cached copy will be stored',
+                        'severity': 'info'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_noarchive',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='info'
+                    )
                     
-                    elif directive == 'notranslate':
-                        issue = {
-                            'issue_type': 'meta_robots_notranslate',
-                            'url': url,
-                            'source_page': url,
-                            'description': 'Page has meta robots notranslate directive - no translation will be offered',
-                            'severity': 'info'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_notranslate',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='info'
-                        )
+                elif directive == 'notranslate':
+                    issue = {
+                        'issue_type': 'meta_robots_notranslate',
+                        'url': url,
+                        'source_page': url,
+                        'description': 'Page has meta robots notranslate directive - no translation will be offered',
+                        'severity': 'info'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_notranslate',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='info'
+                    )
                     
-                    elif directive == 'noimageindex':
-                        issue = {
-                            'issue_type': 'meta_robots_noimageindex',
-                            'url': url,
-                            'source_page': url,
-                            'description': 'Page has meta robots noimageindex directive - images will not be indexed',
-                            'severity': 'medium'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_noimageindex',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='medium'
-                        )
+                elif directive == 'noimageindex':
+                    issue = {
+                        'issue_type': 'meta_robots_noimageindex',
+                        'url': url,
+                        'source_page': url,
+                        'description': 'Page has meta robots noimageindex directive - images will not be indexed',
+                        'severity': 'medium'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_noimageindex',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='medium'
+                    )
                     
-                    elif directive.startswith('unavailable_after'):
-                        issue = {
-                            'issue_type': 'meta_robots_unavailable_after',
-                            'url': url,
-                            'source_page': url,
-                            'description': f'Page has meta robots unavailable_after directive: {directive}',
-                            'severity': 'info'
-                        }
-                        issues.append(issue)
-                        self.db.add_issue(
-                            scan_id=scan_id,
-                            issue_type='meta_robots_unavailable_after',
-                            url=url,
-                            source_page=url,
-                            description=issue['description'],
-                            severity='info'
-                        )
+                elif directive.startswith('unavailable_after'):
+                    issue = {
+                        'issue_type': 'meta_robots_unavailable_after',
+                        'url': url,
+                        'source_page': url,
+                        'description': f'Page has meta robots unavailable_after directive: {directive}',
+                        'severity': 'info'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='meta_robots_unavailable_after',
+                        url=url,
+                        source_page=url,
+                        description=issue['description'],
+                        severity='info'
+                    )
         
         return issues
