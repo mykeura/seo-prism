@@ -46,7 +46,11 @@ class Database:
         # while using the same connection. Access stays sequential (the event
         # loop awaits the worker before touching it again), so relaxing the
         # thread check is safe; each request owns its own Database instance.
-        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        # Writers serialise on the DB: a large store_crawled_pages commit in
+        # one scan must not make a concurrent scan's 5s default timeout blow
+        # up with 'database is locked'.
+        self.conn = sqlite3.connect(
+            self.db_path, check_same_thread=False, timeout=30)
         self.conn.row_factory = sqlite3.Row
         # WAL + synchronous=NORMAL: each add_issue commit stops costing a full
         # fsync (~7.7ms -> ~0.07ms measured). Under WAL, synchronous=NORMAL only
