@@ -23,10 +23,10 @@ import { APP_VERSION } from './version'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
 /** fetch() rejects with TypeError('Failed to fetch'/'NetworkError') only
- * for real network failures; other TypeErrors mean a parsing bug, not an
- * unreachable backend. */
+ * for real network failures — Safari/WebKit says 'Load failed' instead;
+ * other TypeErrors mean a parsing bug, not an unreachable backend. */
 function isFetchNetworkError(err: unknown): boolean {
-  return err instanceof TypeError && /fetch|network/i.test(err.message)
+  return err instanceof TypeError && /fetch|network|load failed/i.test(err.message)
 }
 
 function App() {
