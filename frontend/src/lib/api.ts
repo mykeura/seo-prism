@@ -49,3 +49,10 @@ export async function apiFetch(
   }
   return response
 }
+
+/** fetch() rejects with TypeError('Failed to fetch'/'NetworkError') only
+ * for real network failures — Safari/WebKit says 'Load failed' instead;
+ * other TypeErrors mean a parsing bug, not an unreachable backend. */
+export function isFetchNetworkError(err: unknown): boolean {
+  return err instanceof TypeError && /fetch|network|load failed/i.test(err.message)
+}

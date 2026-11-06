@@ -13,7 +13,7 @@ import { ScanHistory } from './components/ScanHistory'
 import { ScanOverview } from './components/ScanOverview'
 import { SectionNav } from './components/SectionNav'
 import { SECTIONS, defaultSectionId, summarizeSections } from './sections'
-import { apiFetch } from './lib/api'
+import { apiFetch, isFetchNetworkError } from './lib/api'
 import { normalizeUrl } from './lib/url'
 import { readErrorDetail } from './hooks/useScanHistory'
 import type { SEOGrade, ScanResults } from './types'
@@ -21,13 +21,6 @@ import { useT } from './i18n'
 import { APP_VERSION } from './version'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-
-/** fetch() rejects with TypeError('Failed to fetch'/'NetworkError') only
- * for real network failures — Safari/WebKit says 'Load failed' instead;
- * other TypeErrors mean a parsing bug, not an unreachable backend. */
-function isFetchNetworkError(err: unknown): boolean {
-  return err instanceof TypeError && /fetch|network|load failed/i.test(err.message)
-}
 
 function App() {
   const t = useT()

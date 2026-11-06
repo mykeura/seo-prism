@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
 import { useEffect, useState } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiFetch, isFetchNetworkError } from '../lib/api'
 import { useT } from '../i18n'
 import type { ScanHistoryEntry, ScansResponse } from '../types_scans'
 
@@ -44,8 +44,7 @@ export function useScanHistory(apiBaseUrl: string, refreshKey = 0) {
         if (!cancelled) setScans(data.scans ?? [])
       } catch (err) {
         if (cancelled) return
-        if (err instanceof TypeError) {
-          // fetch() rejects with TypeError when the server cannot be reached
+        if (isFetchNetworkError(err)) {
           setError(t.app.backendUnreachable(apiBaseUrl))
         } else {
           setError(err instanceof Error ? err.message : t.app.genericError)
