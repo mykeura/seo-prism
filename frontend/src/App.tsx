@@ -113,7 +113,8 @@ function App() {
 
       if (!resultsResponse.ok) {
         if (resultsResponse.status === 401) throw new Error(t.apiKey.required)
-        throw new Error(t.app.resultsFailed)
+        const detail = await readErrorDetail(resultsResponse)
+        throw new Error(detail ? `${t.app.resultsFailed}: ${detail}` : t.app.resultsFailed)
       }
 
       const data: ScanResults = await resultsResponse.json()
