@@ -102,6 +102,13 @@ class BrokenLinksModule:
             requested_url = page.get('requested_url')
             if requested_url:
                 url_status_map[requested_url] = page.get('final_status', page['status'])
+            # Redirects to external hosts mark final_url as visited without
+            # a fetch of its own; without this entry a direct link to that
+            # same destination is skipped by the crawler and its status is
+            # never reported.
+            final_url = page.get('final_url')
+            if final_url:
+                url_status_map[final_url] = page.get('final_status', page['status'])
         
         all_resources = []
         for page in crawled_pages:
