@@ -120,6 +120,11 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
                 # a command failure, not a warning — exit non-zero.
                 fail(f"Error generating report: {e}")
 
+    except click.exceptions.Exit:
+        # fail() signals fatal errors via click Exit, which subclasses
+        # Exception. Re-raise it untouched so the outer handler does not
+        # recapture it and emit a second error line/object.
+        raise
     except Exception as e:
         fail(f"Error during scan: {e}")
 
