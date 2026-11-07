@@ -100,10 +100,17 @@ class CanonicalTagsModule:
                     # Resolve relatives against the raw effective base:
                     # 'url' is normalized (trailing slash dropped), so
                     # urljoin('ex.com/blog', 'post-2') would escape /blog/.
-                    canonical_map[normalized_page_url] = self._normalize_url(
-                        urljoin(page.get('base_url') or url,
-                                canonical_tag.get('href', '').strip())
-                    )
+                    try:
+                        canonical_map[normalized_page_url] = self._normalize_url(
+                            urljoin(page.get('base_url') or url,
+                                    canonical_tag.get('href', '').strip())
+                        )
+                    except ValueError:
+                        # A malformed href (e.g. a broken IPv6 literal)
+                        # cannot be resolved or normalized: the page
+                        # contributes no canonical-map entry instead of
+                        # aborting the whole analysis.
+                        continue
         
         visited_canonicals: Set[str] = set()
         
@@ -136,9 +143,17 @@ class CanonicalTagsModule:
                     })
                     continue
                 
-                canonical_url = urljoin(page.get('base_url') or page_url, canonical_href)
-                
-                normalized_canonical = self._normalize_url(canonical_url)
+                try:
+                    canonical_url = urljoin(page.get('base_url') or page_url,
+                                            canonical_href)
+                    normalized_canonical = self._normalize_url(canonical_url)
+                except ValueError:
+                    # Malformed canonical href (e.g. a broken IPv6
+                    # literal): unresolvable and unclassifiable — skip it
+                    # like the tags that never reach canonical_map
+                    # instead of letting urlparse kill the whole scan.
+                    continue
+
                 normalized_page_url = self._normalize_url(page_url)
                 
                 if normalized_canonical == normalized_page_url:
