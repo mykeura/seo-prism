@@ -135,7 +135,7 @@ python cli.py --url https://example.com --ignore-robots   # override robots.txt 
 
 ### JSON Output (`--json`)
 
-Add `--json` to get the complete analysis in a single machine-readable document (ideal for AI agents or piping to `jq`). Progress messages go to `stderr` and `stdout` contains ONLY the JSON payload with the keys `scan` (including `total_issues` and `info_notices`), `issues` (every issue, untruncated), `seo_grade` and `resource_analysis`; page HTML is excluded to keep the output compact.
+Add `--json` to get the complete analysis in a single machine-readable document (ideal for AI agents or piping to `jq`). Progress messages go to `stderr` and `stdout` contains ONLY the JSON payload with the keys `scan` (including `total_issues` and `info_notices`), `issues` (every issue, untruncated), `seo_grade` and `resource_analysis`; when `--generate-report` is used, `report_path` is included too. Page HTML is excluded to keep the output compact.
 
 ```bash
 python cli.py --url https://example.com --json > scan_results.json
