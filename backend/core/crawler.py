@@ -34,6 +34,23 @@ _MAX_EXTERNAL_LINKS_TO_VERIFY = 500
 _MAX_HTML_BODY_BYTES = 10 * 1024 * 1024
 
 
+def _site_key(url: str) -> str:
+    """Dedupe key matching _is_same_domain: scheme and leading www ignored."""
+    try:
+        parsed = urlparse(url)
+        host = (parsed.hostname or '').lower()
+        if host.startswith('www.'):
+            host = host[4:]
+        port = parsed.port
+        default_port = 443 if parsed.scheme == 'https' else 80
+        authority = f'[{host}]' if ':' in host else host
+        if port is not None and port != default_port:
+            authority = f'{authority}:{port}'
+        return f'{authority}{parsed.path.rstrip("/")}?{parsed.query}'
+    except ValueError:
+        return url
+
+
 class Crawler:
     """Async web crawler for SEO analysis."""
     
@@ -352,7 +369,17 @@ class Crawler:
                         })
                     return result
                 
-                raw_body = await response.content.read(_MAX_HTML_BODY_BYTES + 1)
+                # StreamReader.read(n) returns only what is buffered at that
+                # instant; it does not wait for n bytes or EOF. Accumulate in
+                # chunks so a page larger than one socket chunk is not
+                # truncated (links near the end would otherwise be lost).
+                body = bytearray()
+                while len(body) <= _MAX_HTML_BODY_BYTES:
+                    chunk = await response.content.read(65536)
+                    if not chunk:
+                        break
+                    body.extend(chunk)
+                raw_body = bytes(body[:_MAX_HTML_BODY_BYTES])
 
                 # The scan root may legitimately redirect to another origin
                 # (http -> https, apex -> www, a moved site): adopt the final
@@ -371,7 +398,7 @@ class Crawler:
                 # /health) if done inline, so they run in a worker thread.
                 html, internal_links, all_resources, link_base = await asyncio.to_thread(
                     self._decode_and_extract_links,
-                    raw_body[:_MAX_HTML_BODY_BYTES],
+                    raw_body,
                     response.charset,
                     final_url_raw)
                 
@@ -555,8 +582,12 @@ class Crawler:
         results = []
         urls_to_visit = [self.base_url]
         self.queued_urls.add(normalize_url(self.base_url))
-        resources_to_verify: Set[str] = set()
-        external_links_to_verify: Set[str] = set()
+        # _is_same_domain treats http/https and apex/www as one site, but
+        # visited_urls keeps the scheme. Without this extra key the same page
+        # linked in both schemes is fetched twice.
+        site_keys_seen: Set[str] = {_site_key(self.base_url)}
+        resources_to_verify: Dict[str, str] = {}
+        external_links_to_verify: Dict[str, str] = {}
 
         if not self.ignore_robots:
             # Fetched once per host and cached; a missing or unreachable
@@ -584,6 +615,10 @@ class Crawler:
                     if result['links']:
                         for link in result['links']:
                             if link not in self.visited_urls and link not in self.queued_urls:
+                                key = _site_key(link)
+                                if key in site_keys_seen:
+                                    continue
+                                site_keys_seen.add(key)
                                 self.queued_urls.add(link)
                                 urls_to_visit.append(link)
                     
@@ -594,29 +629,32 @@ class Crawler:
                                 # so dedupe in the same space — comparing a
                                 # raw '…/page/' against the stored '…/page'
                                 # missed and burned a verification slot.
-                                resource_url = normalize_url(resource['url'])
+                                dedupe_key = normalize_url(resource['url'])
                             except ValueError:
                                 # Unparseable: keep the raw string; the
                                 # fetch reports it as failed on its own.
-                                resource_url = resource['url']
-                            
-                            if (self._is_same_domain(resource_url)
-                                    and resource_url not in self.visited_urls
+                                dedupe_key = resource['url']
+
+                            # Keep the raw URL for the request: normalize_url
+                            # strips the trailing slash, so verifying the
+                            # normalized form would fetch a different URL.
+                            if (self._is_same_domain(dedupe_key)
+                                    and dedupe_key not in self.visited_urls
                                     and len(resources_to_verify) < _MAX_RESOURCES_TO_VERIFY):
-                                resources_to_verify.add(resource_url)
+                                resources_to_verify[dedupe_key] = resource['url']
                             # External resources — anchors as well as images,
                             # scripts and stylesheets — are verified too.
-                            elif (not self._is_same_domain(resource_url)
-                                    and resource_url not in self.visited_urls
+                            elif (not self._is_same_domain(dedupe_key)
+                                    and dedupe_key not in self.visited_urls
                                     and len(external_links_to_verify) < _MAX_EXTERNAL_LINKS_TO_VERIFY):
-                                external_links_to_verify.add(resource_url)
+                                external_links_to_verify[dedupe_key] = resource['url']
         
         # Same-host resources and anchors are HEAD-verified too; a robots.txt
         # disallow means no request at all, so they are filtered as well.
-        resources_to_verify = await self._filter_allowed(list(resources_to_verify))
+        allowed_keys = await self._filter_allowed(list(resources_to_verify))
 
-        if resources_to_verify:
-            resource_list = list(resources_to_verify)
+        if allowed_keys:
+            resource_list = [resources_to_verify[key] for key in allowed_keys]
             batch_size = 30
             
             for i in range(0, len(resource_list), batch_size):
@@ -629,7 +667,7 @@ class Crawler:
                         results.append(resource_result)
         
         if external_links_to_verify:
-            external_links_list = list(external_links_to_verify)
+            external_links_list = list(external_links_to_verify.values())
             batch_size = 30
             
             for i in range(0, len(external_links_list), batch_size):
