@@ -509,8 +509,10 @@ def get_impact_template(lang: str, issue_type: str) -> dict:
     if lang not in IMPACT_TEMPLATES:
         lang = 'en'
     
+    # An empty impact lets the renderer omit the paragraph. Reusing the
+    # label as the fallback text printed 'Impact on Google: Impact on Google'.
     return IMPACT_TEMPLATES[lang].get(issue_type, {
-        'impact': get_translation(lang, 'impact_on_google'),
+        'impact': '',
         'priority_note': ''
     })
 
@@ -554,6 +556,8 @@ ISSUE_TYPE_LABELS = {
         'canonical_to_redirect': 'Canonical Pointing to a Redirect',
         'canonical_url_variation': 'Canonical URL Variation',
         'empty_canonical': 'Empty Canonical Tag',
+        'canonical_invalid_href': 'Canonical With an Invalid URL',
+        'empty_h1': 'Empty H1 Header',
         'hreflang_invalid_code': 'Invalid Hreflang Code',
         'hreflang_duplicate_code': 'Duplicate Hreflang Code',
         'hreflang_missing_self_reference': 'Hreflang Missing Self-Reference',
@@ -616,6 +620,8 @@ ISSUE_TYPE_LABELS = {
         'canonical_to_redirect': 'Canónica que apunta a una redirección',
         'canonical_url_variation': 'Variación de URL en la canónica',
         'empty_canonical': 'Etiqueta canónica vacía',
+        'canonical_invalid_href': 'Canonical con URL inválida',
+        'empty_h1': 'Encabezado H1 vacío',
         'hreflang_invalid_code': 'Código hreflang inválido',
         'hreflang_duplicate_code': 'Código hreflang duplicado',
         'hreflang_missing_self_reference': 'Hreflang sin autorreferencia',

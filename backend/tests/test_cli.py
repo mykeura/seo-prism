@@ -222,6 +222,43 @@ def test_json_output_valid_complete_and_without_pages(runner, monkeypatch):
     }
 
 
+def test_json_report_success_includes_report_path(runner, monkeypatch, tmp_path):
+    """--generate-report adds report_path to the single JSON payload."""
+    _patch_run_scan(monkeypatch, make_results([]))
+    output = str(tmp_path / 'report.pdf')
+    result = runner.invoke(cli.scan, [
+        '--url', 'https://example.com', '--json',
+        '--generate-report', '--output', output,
+    ])
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    assert payload['report_path'] == output
+    assert set(payload.keys()) == {
+        'scan', 'issues', 'seo_grade', 'resource_analysis', 'report_path',
+    }
+
+
+def test_json_report_failure_emits_exactly_one_document(runner, monkeypatch):
+    """A failed report leaves one error object in stdout, not payload + error."""
+    _patch_run_scan(monkeypatch, make_results([]))
+
+    class BrokenGenerator:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def generate_report(self, *args, **kwargs):
+            raise RuntimeError('report generation failed')
+
+    monkeypatch.setattr(cli, 'SEOReportPDFGenerator', BrokenGenerator)
+    result = runner.invoke(cli.scan, [
+        '--url', 'https://example.com', '--json', '--generate-report',
+    ])
+    assert result.exit_code == 1
+    payload = json.loads(result.stdout)  # fails if two JSON documents were printed
+    assert 'error' in payload
+    assert 'report generation failed' in payload['error']
+
+
 def test_json_mode_sends_progress_to_stderr(runner, monkeypatch):
     """In --json mode progress messages go to stderr; stdout holds only JSON."""
     _patch_run_scan(

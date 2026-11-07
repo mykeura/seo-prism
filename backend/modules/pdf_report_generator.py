@@ -678,10 +678,12 @@ class SEOReportPDFGenerator:
                     f"{self._pdf_text(get_issue_label(lang, issue_type))} "
                     f"({len(cat_issues)} {issues_label})",
                     self.styles['h2']))
-                impact_label = self._pdf_text(get_translation(lang, 'impact_on_google'))
-                flow.append(Paragraph(
-                    f"<b>{impact_label}:</b> {self._pdf_text(template.get('impact', ''))}",
-                    self.styles['body']))
+                impact = template.get('impact', '')
+                if impact:
+                    impact_label = self._pdf_text(get_translation(lang, 'impact_on_google'))
+                    flow.append(Paragraph(
+                        f"<b>{impact_label}:</b> {self._pdf_text(impact)}",
+                        self.styles['body']))
                 note = template.get('priority_note', '')
                 if note:
                     note_html = '<br/>'.join(

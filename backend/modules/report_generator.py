@@ -103,6 +103,7 @@ class SEOReportGenerator:
         self._add_recommendations_slide(prs, results, lang)
         self._add_notes_slide(prs, lang)
         
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
         prs.save(output_path)
         return output_path
 
@@ -484,17 +485,19 @@ class SEOReportGenerator:
         title_frame.paragraphs[0].font.color.rgb = RGBColor(255, 255, 255)
         
         impact_template = get_impact_template(lang, category)
-        
-        impact_box = slide.shapes.add_textbox(
-            Inches(0.5), Inches(1.2), Inches(9), Inches(1.2)
-        )
-        impact_frame = impact_box.text_frame
-        impact_frame.text = f"{get_translation(lang, 'impact_on_google')}:\n{impact_template.get('impact', '')}"
-        impact_frame.paragraphs[0].font.size = Pt(11)
-        impact_frame.paragraphs[0].font.bold = True
-        impact_frame.paragraphs[0].font.color.rgb = self.theme['text']
-        impact_frame.paragraphs[1].font.size = Pt(10)
-        impact_frame.paragraphs[1].font.color.rgb = self.theme['text_light']
+        impact_text = impact_template.get('impact', '')
+
+        if impact_text:
+            impact_box = slide.shapes.add_textbox(
+                Inches(0.5), Inches(1.2), Inches(9), Inches(1.2)
+            )
+            impact_frame = impact_box.text_frame
+            impact_frame.text = f"{get_translation(lang, 'impact_on_google')}:\n{impact_text}"
+            impact_frame.paragraphs[0].font.size = Pt(11)
+            impact_frame.paragraphs[0].font.bold = True
+            impact_frame.paragraphs[0].font.color.rgb = self.theme['text']
+            impact_frame.paragraphs[1].font.size = Pt(10)
+            impact_frame.paragraphs[1].font.color.rgb = self.theme['text_light']
         
         num_rows = min(len(issues) + 1, 8)  # Max 8 rows total
         table = slide.shapes.add_table(
