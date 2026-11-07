@@ -99,12 +99,21 @@ class HreflangModule:
                 href_value = link.get('href', '').strip()
 
                 if hreflang_value and href_value:
-                    hreflang_data.append({
-                        'hreflang': hreflang_value,
+                    try:
                         # Resolved against the effective base like canonical
                         # URLs: a relative href must still match the page
                         # URL for the self-reference/return-link checks.
-                        'href': urljoin(page.get('base_url') or url, href_value)
+                        resolved_href = urljoin(page.get('base_url') or url,
+                                                href_value)
+                    except ValueError:
+                        # A malformed href (e.g. a broken IPv6 literal)
+                        # can never resolve or match anything: drop the
+                        # tag like the unusable entries already skipped
+                        # above instead of aborting the whole scan.
+                        continue
+                    hreflang_data.append({
+                        'hreflang': hreflang_value,
+                        'href': resolved_href
                     })
             
             issues.extend(self._check_self_referencing(url, hreflang_data))
@@ -270,9 +279,16 @@ class HreflangModule:
                 hreflang_value = link.get('hreflang', '').strip().lower()
                 href_value = link.get('href', '').strip()
                 if hreflang_value and href_value:
-                    # Resolved against the target page's own base: its
-                    # return link may be relative while this page's was not.
-                    page_hreflangs[hreflang_value] = urljoin(page_base, href_value)
+                    try:
+                        # Resolved against the target page's own base: its
+                        # return link may be relative while this page's
+                        # was not.
+                        page_hreflangs[hreflang_value] = urljoin(page_base, href_value)
+                    except ValueError:
+                        # Malformed href (e.g. a broken IPv6 literal):
+                        # leave the code unmapped so the return-link check
+                        # reports it missing instead of crashing the scan.
+                        continue
             
             url_to_hreflang[normalize_url(page['url'])] = page_hreflangs
 
