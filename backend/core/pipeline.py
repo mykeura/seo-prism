@@ -202,6 +202,7 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
     # stored, analysed or counted (see discard_error_page_content).
     discard_error_page_content(crawled_pages)
 
+    completed = False
     try:
         db.store_crawled_pages(scan_id, crawled_pages)
 
@@ -225,11 +226,14 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
         total_issues = count_actionable_issues(issues)
         info_notices = len(issues) - total_issues
         db.update_scan_totals(scan_id, html_page_count, total_issues)
-    except Exception:
+        completed = True
+    finally:
         # A failure after create_scan must not leave a phantom zero-page
-        # report graded as an F in the scan history.
-        db.delete_scan(scan_id)
-        raise
+        # report graded as an F in the scan history. finally also covers
+        # asyncio.CancelledError, which is a BaseException and would bypass
+        # an `except Exception` handler.
+        if not completed:
+            db.delete_scan(scan_id)
 
     seo_grade = SEOGradeCalculator().calculate_grade(html_page_count, issues)
 
