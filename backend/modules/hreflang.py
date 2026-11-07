@@ -3,7 +3,7 @@
 
 import re
 from typing import List, Dict
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 from bs4 import BeautifulSoup
 from core.soup import soup_for
 from core.url_utils import normalize_url
@@ -92,13 +92,19 @@ class HreflangModule:
             
             hreflang_data = []
             for link in hreflang_links:
-                hreflang_value = link.get('hreflang', '').strip()
+                # BCP-47 codes are case-insensitive; kept lowercase so
+                # 'EN' and 'en' dedupe, match x-default and cross-page
+                # return-link lookups instead of comparing bytewise.
+                hreflang_value = link.get('hreflang', '').strip().lower()
                 href_value = link.get('href', '').strip()
-                
+
                 if hreflang_value and href_value:
                     hreflang_data.append({
                         'hreflang': hreflang_value,
-                        'href': href_value
+                        # Resolved against the effective base like canonical
+                        # URLs: a relative href must still match the page
+                        # URL for the self-reference/return-link checks.
+                        'href': urljoin(page.get('base_url') or url, href_value)
                     })
             
             issues.extend(self._check_self_referencing(url, hreflang_data))
@@ -162,7 +168,7 @@ class HreflangModule:
         """
         issues = []
         
-        has_x_default = any(data['hreflang'] == 'x-default' for data in hreflang_data)
+        has_x_default = any(data['hreflang'].lower() == 'x-default' for data in hreflang_data)
         
         if not has_x_default and len(hreflang_data) > 0:
             issues.append({
@@ -191,16 +197,19 @@ class HreflangModule:
         seen_codes = {}
         for data in hreflang_data:
             code = data['hreflang']
-            if code in seen_codes:
+            # BCP-47 is case-insensitive: 'EN' and 'en' are the same
+            # annotation, not two distinct ones.
+            key = code.lower()
+            if key in seen_codes:
                 issues.append({
                     'issue_type': 'hreflang_duplicate_code',
                     'url': url,
                     'source_page': url,
-                    'description': f'Duplicate hreflang code "{code}" found. First: {seen_codes[code]}, Second: {data["href"]}',
+                    'description': f'Duplicate hreflang code "{code}" found. First: {seen_codes[key]}, Second: {data["href"]}',
                     'severity': 'high'
                 })
             else:
-                seen_codes[code] = data['href']
+                seen_codes[key] = data['href']
         
         return issues
     
@@ -254,11 +263,16 @@ class HreflangModule:
             hreflang_links = soup.find_all('link', attrs={'rel': 'alternate', 'hreflang': True})
             
             page_hreflangs = {}
+            page_base = page.get('base_url') or page['url']
             for link in hreflang_links:
-                hreflang_value = link.get('hreflang', '').strip()
+                # Lowercased like the caller's hreflang_data so differing
+                # case across pages still resolves the same annotation.
+                hreflang_value = link.get('hreflang', '').strip().lower()
                 href_value = link.get('href', '').strip()
                 if hreflang_value and href_value:
-                    page_hreflangs[hreflang_value] = href_value
+                    # Resolved against the target page's own base: its
+                    # return link may be relative while this page's was not.
+                    page_hreflangs[hreflang_value] = urljoin(page_base, href_value)
             
             url_to_hreflang[normalize_url(page['url'])] = page_hreflangs
 
@@ -272,7 +286,7 @@ class HreflangModule:
             current_code = None
             for h_data in hreflang_data:
                 if normalize_url(h_data['href']) == normalize_url(url):
-                    current_code = h_data['hreflang']
+                    current_code = h_data['hreflang'].lower()
                     break
             
             if not current_code:
