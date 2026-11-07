@@ -9,7 +9,7 @@ same API process (see `SEO_PRISM_STATIC_DIR` below).
 
 ## Installation
 
-Requires Python 3.10+ (CI and the Docker image use 3.12).
+Requires Python 3.10+ (CI uses 3.12).
 
 ```bash
 cd backend
@@ -64,33 +64,6 @@ One tool, `seo_scan(url, max_pages)`, returning the same payload as
 `cli.py --json`. Client configurations for Hermes Agent, Claude Code, Codex,
 Devin and OpenClaw are in the [root README](../README.md#mcp-server-ai-agents).
 
-## Docker quickstart
-
-From the repository root:
-
-```bash
-docker compose up --build
-```
-
-Then open <http://localhost:8000>: the API serves the compiled web panel from
-`/app/static` (the API-info endpoint keeps precedence at `/`, so the panel
-itself is at `/index.html`) and stores scan history in `/app/scans.db` inside
-the container. To keep the database across container recreation, create the
-file on the host and uncomment the `volumes` block in
-[`docker-compose.yml`](../docker-compose.yml):
-
-```bash
-touch scans.db
-docker compose up --build
-```
-
-The panel is built with the API origin `http://localhost:8000` baked in. If
-you reach the container from another host, rebuild with:
-
-```bash
-docker compose build --build-arg VITE_API_BASE_URL=https://seo.example.com
-```
-
 ## Environment variables
 
 All of them are optional; unset means the documented default.
@@ -99,9 +72,9 @@ All of them are optional; unset means the documented default.
 |---|---|---|
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated origins accepted by the API's CORS middleware. Only needed when the panel is served from a different origin than the API (the Vite dev server, or a separately hosted panel). |
 | `SEO_PRISM_MAX_PAGES_LIMIT` | unset — **no cap** | Operator guard: upper bound on the `max_pages` requested per scan. The open-source edition ships with no ceiling; set this (e.g. `100`) only when you host the tool for other people and want to bound crawl size and resource usage. An invalid or non-positive value is ignored with a logged warning rather than breaking scans. |
-| `SEO_PRISM_API_KEY` | unset — API open | Operator guard: when set, every endpoint except `/health` requires the key in an `X-API-Key` request header; a missing or wrong key gets `401`. Use it when the instance is reachable beyond your machine. The bundled panel reacts to a `401` by opening an API-key field stored in `sessionStorage` and sends the key with every request; it is never included in the build. The Docker healthcheck uses `/health` and therefore stays healthy with the key enabled. |
+| `SEO_PRISM_API_KEY` | unset — API open | Operator guard: when set, every endpoint except `/health` requires the key in an `X-API-Key` request header; a missing or wrong key gets `401`. Use it when the instance is reachable beyond your machine. The bundled panel reacts to a `401` by opening an API-key field stored in `sessionStorage` and sends the key with every request; it is never included in the build. `/health` stays unauthenticated so it can be used as a liveness probe. |
 | `SEO_PRISM_BLOCK_PRIVATE_TARGETS` | unset — disabled | Operator guard for public deployments: set it to `1` to reject any host resolving to a loopback, private, link-local, CGNAT or reserved address (including `169.254.169.254`). The aiohttp connector validates the scan target and every redirect, external resource, robots.txt and StandardFiles request, including IP literals, so the crawler cannot be used as an SSRF pivot against your internal network. It validates at connect time without pinning a separate DNS resolution (residual DNS-rebinding risk). The HTTP API, MCP server and CLI all honour it. Leave it unset for local development, where scanning `localhost` is the intended use. |
-| `SEO_PRISM_STATIC_DIR` | unset — API only | Directory containing the compiled frontend (`frontend/dist`). When set to an existing directory, the API serves it at `/` while keeping every API route reachable, so a single process hosts panel and API. The Docker image sets it to `/app/static`. |
+| `SEO_PRISM_STATIC_DIR` | unset — API only | Directory containing the compiled frontend (`frontend/dist`). When set to an existing directory, the API serves it at `/` while keeping every API route reachable, so a single process hosts panel and API. |
 
 Example for a public deployment (set only what you need):
 

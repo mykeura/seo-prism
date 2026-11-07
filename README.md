@@ -2,7 +2,7 @@
 
 A comprehensive technical SEO analyzer that crawls websites to detect and report a wide range of SEO issues. Features advanced analysis of broken links, meta tags, header hierarchy, canonical and hreflang validation, structured data detection, orphan pages, thin content, and standard file compliance (robots.txt, sitemaps, security.txt, llms.txt). Crawls politely: remote targets respect robots.txt (including Crawl-delay) and a notice is emitted when a site looks JavaScript-rendered (SPA).
 
-Provides fair logarithmic SEO grading (A-F), bilingual executive PDF reports with white-label branding, a premium dark crystal web panel with scan history and CSV export, CLI with JSON output for AI agents, a Model Context Protocol (MCP) server for seamless integration with AI development environments, and a single-container Docker deployment.
+Provides fair logarithmic SEO grading (A-F), bilingual executive PDF reports with white-label branding, a premium dark crystal web panel with scan history and CSV export, CLI with JSON output for AI agents, a Model Context Protocol (MCP) server for seamless integration with AI development environments.
 
 ## Web Interface
 
@@ -74,16 +74,6 @@ cp .env.example .env
 
 ## Usage
 
-### Quickstart with Docker
-
-From the repository root:
-
-```bash
-docker compose up --build
-```
-
-A single container serves the API and the compiled web panel at `http://localhost:8000` (the panel is at `/index.html`; the API-info endpoint keeps precedence at `/`). Scan history lives in `/app/scans.db` — to keep it across container recreation, create the file on the host (`touch scans.db`) and uncomment the `volumes` block in [`docker-compose.yml`](docker-compose.yml). If you reach the container from another host, rebuild with `docker compose build --build-arg VITE_API_BASE_URL=https://seo.example.com` so the panel is built with the right API origin.
-
 ### Start Backend API
 
 ```bash
@@ -109,9 +99,9 @@ CORS_ORIGINS=https://app.example.com python -m api.main
 | `SEO_PRISM_MAX_PAGES_LIMIT` | unset — **no cap** | Optional operator guard: upper bound on the `max_pages` requested per scan (HTTP API and MCP server). The open-source edition ships with no ceiling; set it (e.g. `100`) only when you host the tool for others. An invalid or non-positive value is ignored with a logged warning. |
 | `SEO_PRISM_API_KEY` | unset — API open | When set, every endpoint except `/health` requires the key in an `X-API-Key` request header; a missing or wrong key gets `401`. The bundled panel asks for the key on a 401, keeps it in `sessionStorage` and sends it with every request; it is never baked into the build. |
 | `SEO_PRISM_BLOCK_PRIVATE_TARGETS` | unset — disabled | Set to `1` to reject any host that resolves to a loopback, private, link-local, CGNAT or reserved address (including `169.254.169.254`). It is enforced on the scan target and on every redirect, external resource, robots.txt and standard-file request, in the HTTP API, MCP server and CLI; the aiohttp connector validates each connection, including IP literals. It validates at connect time rather than pinning a separate DNS lookup, so a residual DNS-rebinding window remains. Leave unset for local development, where scanning `localhost` is the intended use. |
-| `SEO_PRISM_STATIC_DIR` | unset — API only | Directory containing the compiled frontend; when set, the API serves it at `/` while keeping every API route reachable. The Docker image sets it to `/app/static`. |
+| `SEO_PRISM_STATIC_DIR` | unset — API only | Directory containing the compiled frontend; when set, the API serves it at `/` while keeping every API route reachable. |
 
-The full deployment reference (Docker persistence, public-deployment examples) is in [backend/README.md](backend/README.md).
+The full environment-variable reference and public-deployment examples are in [backend/README.md](backend/README.md).
 
 ### Start Frontend
 
@@ -255,7 +245,7 @@ Agents that can run shells don't need MCP: `cli.py --json` works directly — se
 - `GET /results/{scan_id}` - Get specific scan results
 - `GET /health` - Liveness probe (no authentication)
 
-When `SEO_PRISM_API_KEY` is set, every endpoint except `/health` requires the key in an `X-API-Key` request header. The bundled web panel reacts to a `401` by opening an API-key field (stored only in that browser tab's `sessionStorage`); the key is not part of the compiled bundle. The Docker healthcheck probes `/health`, which stays unauthenticated.
+When `SEO_PRISM_API_KEY` is set, every endpoint except `/health` requires the key in an `X-API-Key` request header. The bundled web panel reacts to a `401` by opening an API-key field (stored only in that browser tab's `sessionStorage`); the key is not part of the compiled bundle. `/health` stays unauthenticated so it can be used as a liveness probe.
 
 ## Testing
 
@@ -358,8 +348,6 @@ seo-prism/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── Dockerfile
-├── docker-compose.yml
 ├── LICENSE
 └── README.md
 ```
