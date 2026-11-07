@@ -438,7 +438,13 @@ class Crawler:
         """Effective base URL: <base href> overrides the document URL."""
         base_tag = soup.find('base', href=True)
         if base_tag:
-            return resolve_relative_url(base_url, base_tag['href'].strip())
+            try:
+                return resolve_relative_url(base_url, base_tag['href'].strip())
+            except ValueError:
+                # A malformed <base href> (e.g. a broken IPv6 literal) is
+                # ignored like a browser ignores it: keep the document URL
+                # instead of failing extraction for the whole page.
+                pass
         return base_url
 
     def _extract_links(self, soup: BeautifulSoup, base_url: str) -> tuple[List[str], List[Dict]]:
@@ -463,21 +469,36 @@ class Crawler:
             if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:'):
                 continue
 
-            absolute_url = resolve_relative_url(base_url, href)
-            
+            try:
+                absolute_url = resolve_relative_url(base_url, href)
+            except ValueError:
+                # A malformed href (e.g. a broken IPv6 literal) must not
+                # abort extraction of every other link on the page.
+                continue
+
             all_resources.append({
                 'url': absolute_url,
                 'type': 'anchor',
                 'source': base_url
             })
-            
+
+            try:
+                normalized_link = normalize_url(absolute_url)
+            except ValueError:
+                # Unnormalizable: it stays in all_resources so the
+                # verification fetch reports it failed on its own.
+                continue
+
             if self._is_same_domain(absolute_url):
-                internal_links.append(normalize_url(absolute_url))
+                internal_links.append(normalized_link)
         
         for img in soup.find_all('img', src=True):
             src = img['src'].strip()
             if src:
-                absolute_url = resolve_relative_url(base_url, src)
+                try:
+                    absolute_url = resolve_relative_url(base_url, src)
+                except ValueError:
+                    continue
                 alt = img.get('alt', '').strip()
                 all_resources.append({
                     'url': absolute_url,
@@ -489,7 +510,10 @@ class Crawler:
         for link_tag in soup.find_all('link', href=True):
             href = link_tag['href'].strip()
             if href:
-                absolute_url = resolve_relative_url(base_url, href)
+                try:
+                    absolute_url = resolve_relative_url(base_url, href)
+                except ValueError:
+                    continue
                 all_resources.append({
                     'url': absolute_url,
                     'type': link_tag.get('rel', [''])[0] if link_tag.get('rel') else 'link',
@@ -499,7 +523,10 @@ class Crawler:
         for script in soup.find_all('script', src=True):
             src = script['src'].strip()
             if src:
-                absolute_url = resolve_relative_url(base_url, src)
+                try:
+                    absolute_url = resolve_relative_url(base_url, src)
+                except ValueError:
+                    continue
                 all_resources.append({
                     'url': absolute_url,
                     'type': 'script',
