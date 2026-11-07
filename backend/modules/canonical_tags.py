@@ -181,13 +181,27 @@ class CanonicalTagsModule:
                         })
                 
                 target_status = page_status_map.get(normalized_canonical)
-                
+
                 if target_status is not None and target_status >= 400:
                     self._report(issues, scan_id, {
                         'issue_type': 'canonical_to_404',
                         'url': page_url,
                         'source_page': page_url,
                         'description': f'Canonical points to non-existent page ({target_status}): {canonical_url}',
+                        'severity': 'high'
+                    })
+
+                elif target_status == 0:
+                    # Status 0 is a connection-level failure (dead host,
+                    # DNS, refused or broken TLS), not an HTTP error, so
+                    # canonical_to_404 never fires for it — and
+                    # broken_links skips 'canonical' resources, leaving
+                    # this defect unreported by anyone.
+                    self._report(issues, scan_id, {
+                        'issue_type': 'canonical_unreachable',
+                        'url': page_url,
+                        'source_page': page_url,
+                        'description': f'Canonical points to unreachable URL (connection failed): {canonical_url}',
                         'severity': 'high'
                     })
 

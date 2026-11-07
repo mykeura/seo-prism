@@ -108,6 +108,8 @@ PATTERN_DESCRIPTIONS_ES = [
      'La meta descripción es demasiado corta ({0} caracteres). Recomendado: {1}-{2} caracteres'),
     (r'^Canonical points to non-existent page \((\d+)\): (.+)$',
      'La canónica apunta a una página inexistente ({0}): {1}'),
+    (r'^Canonical points to unreachable URL \(connection failed\): (.+)$',
+     'La canónica apunta a una URL inalcanzable (conexión fallida): {0}'),
     (r'^Canonical points to redirected page \((\d+)\): (.+)$',
      'La canónica apunta a una página redirigida ({0}): {1}'),
     (r'^Canonical points to URL with (.+): (.+)$', 'La canónica apunta a una URL con {0}: {1}'),

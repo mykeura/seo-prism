@@ -232,6 +232,10 @@ IMPACT_TEMPLATES = {
             'impact': 'Canonical a páginas 404 desperdicia autoridad y confunde a Google.',
             'priority_note': '⚠️ PRIORIDAD: ALTA\nLos canonical deben apuntar a páginas existentes (200 OK).'
         },
+        'canonical_unreachable': {
+            'impact': 'Canonical a URLs inalcanzables impide que Google consolide la página definitiva.',
+            'priority_note': '⚠️ PRIORIDAD: ALTA\nLos canonical deben apuntar a páginas accesibles que respondan (200 OK).'
+        },
         'canonical_to_redirect': {
             'impact': 'Canonical a redirecciones añade latencia y complica la estructura del sitio.',
             'priority_note': '⚠️ PRIORIDAD: MEDIA\nLos canonical deben apuntar directamente a páginas, no a redirecciones.'
@@ -410,6 +414,10 @@ IMPACT_TEMPLATES = {
             'impact': 'Canonical to 404 pages wastes authority and confuses Google.',
             'priority_note': '⚠️ PRIORITY: HIGH\nCanonical must point to existing pages (200 OK).'
         },
+        'canonical_unreachable': {
+            'impact': 'Canonical to unreachable URLs prevents Google from consolidating the definitive page.',
+            'priority_note': '⚠️ PRIORITY: HIGH\nCanonical must point to reachable pages that respond (200 OK).'
+        },
         'canonical_to_redirect': {
             'impact': 'Canonical to redirects adds latency and complicates site structure.',
             'priority_note': '⚠️ PRIORITY: MEDIUM\nCanonical should point directly to pages, not redirects.'
@@ -542,6 +550,7 @@ ISSUE_TYPE_LABELS = {
         'missing_canonical': 'Missing Canonical Tag',
         'canonical_chain': 'Canonical Chain',
         'canonical_to_404': 'Canonical Pointing to a 404 Page',
+        'canonical_unreachable': 'Canonical Pointing to an Unreachable URL',
         'canonical_to_redirect': 'Canonical Pointing to a Redirect',
         'canonical_url_variation': 'Canonical URL Variation',
         'empty_canonical': 'Empty Canonical Tag',
@@ -603,6 +612,7 @@ ISSUE_TYPE_LABELS = {
         'missing_canonical': 'Falta la etiqueta canónica',
         'canonical_chain': 'Cadena de canónicas',
         'canonical_to_404': 'Canónica que apunta a una página 404',
+        'canonical_unreachable': 'Canónica que apunta a una URL inalcanzable',
         'canonical_to_redirect': 'Canónica que apunta a una redirección',
         'canonical_url_variation': 'Variación de URL en la canónica',
         'empty_canonical': 'Etiqueta canónica vacía',
