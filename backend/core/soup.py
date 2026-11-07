@@ -38,12 +38,15 @@ def page_title(soup: BeautifulSoup) -> str:
     browser it does not relocate stray ones into <head> — so scoping the
     search to <head> reports missing_title for a perfectly valid page
     whose title sits elsewhere. Any <title> in HTML content counts, in
-    document order; only titles inside foreign content are skipped
-    (inline SVG/MathML give their shapes their own <title>, which is not
-    the page title). Tag names arrive lowercased under html.parser.
+    document order; only titles inside foreign or embedded content are
+    skipped (inline SVG/MathML give their shapes their own <title>, and
+    <iframe>/<object>/<noscript> carry fallback markup that is not the
+    page's own document — none of those is the page title). Tag names
+    arrive lowercased under html.parser.
     """
     for tag in soup.find_all('title'):
-        if tag.find_parent(['svg', 'math', 'foreignobject']):
+        if tag.find_parent(['svg', 'math', 'foreignobject',
+                            'iframe', 'object', 'noscript']):
             continue
         return tag.get_text().strip()
     return ''
