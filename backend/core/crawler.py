@@ -562,7 +562,16 @@ class Crawler:
                     
                     if result.get('resources'):
                         for resource in result['resources']:
-                            resource_url = resource['url']
+                            try:
+                                # visited_urls is keyed by normalized URLs,
+                                # so dedupe in the same space — comparing a
+                                # raw '…/page/' against the stored '…/page'
+                                # missed and burned a verification slot.
+                                resource_url = normalize_url(resource['url'])
+                            except ValueError:
+                                # Unparseable: keep the raw string; the
+                                # fetch reports it as failed on its own.
+                                resource_url = resource['url']
                             
                             if (self._is_same_domain(resource_url)
                                     and resource_url not in self.visited_urls
