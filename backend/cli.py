@@ -59,6 +59,36 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
         echo(f"❌ {message}", err=True)
         raise click.exceptions.Exit(1)
 
+    def emit_report(results: dict) -> str:
+        """Generate the requested report or fail(); returns its path."""
+        report_output = output or (
+            'seo_report.pdf' if report_format == 'pdf' else 'seo_report.pptx')
+
+        echo()
+        echo(f"📊 Generating {lang.upper()} professional report ({report_format.upper()})...")
+
+        try:
+            # One single-typed generator variable per branch so the
+            # static call graph keeps the scan -> generate_report edge.
+            if report_format == 'pdf':
+                pdf_generator = SEOReportPDFGenerator(
+                    brand_name=brand_name, brand_color=brand_color,
+                    brand_logo_path=brand_logo)
+                report_path = pdf_generator.generate_report(results, report_output, lang)
+            else:
+                pptx_generator = SEOReportGenerator(
+                    brand_name=brand_name, brand_color=brand_color,
+                    brand_logo_path=brand_logo)
+                report_path = pptx_generator.generate_report(results, report_output, lang)
+            echo(f"✅ Report generated: {report_path}")
+            if report_format == 'pptx':
+                echo(f"💡 You can now edit the report in PowerPoint and export to PDF when ready.")
+            return report_path
+        except Exception as e:
+            # The user asked for a report and did not get one: that is
+            # a command failure, not a warning — exit non-zero.
+            fail(f"Error generating report: {e}")
+
     if not validate_url(url):
         fail(f"Invalid URL: {url}")
 
@@ -82,43 +112,25 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
             echo(f"🤖 robots.txt: skipped {robots_skipped} URL(s) it disallows")
 
         if as_json:
+            # stdout must carry exactly one JSON document: when a report
+            # was requested it is generated BEFORE the success payload is
+            # printed, so a generation failure leaves fail()'s error
+            # object as the only document instead of a success payload
+            # followed by an error one.
+            report_path = emit_report(results) if generate_report else None
             payload = {
                 'scan': results.get('scan', {}),
                 'issues': results.get('issues', []),
                 'seo_grade': results.get('seo_grade', {}),
                 'resource_analysis': results.get('resource_analysis', {}),
             }
+            if report_path:
+                payload['report_path'] = report_path
             click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
         else:
             display_results(results)
-
-        if generate_report:
-            if output is None:
-                output = 'seo_report.pdf' if report_format == 'pdf' else 'seo_report.pptx'
-
-            echo()
-            echo(f"📊 Generating {lang.upper()} professional report ({report_format.upper()})...")
-
-            try:
-                # One single-typed generator variable per branch so the
-                # static call graph keeps the scan -> generate_report edge.
-                if report_format == 'pdf':
-                    pdf_generator = SEOReportPDFGenerator(
-                        brand_name=brand_name, brand_color=brand_color,
-                        brand_logo_path=brand_logo)
-                    report_path = pdf_generator.generate_report(results, output, lang)
-                else:
-                    pptx_generator = SEOReportGenerator(
-                        brand_name=brand_name, brand_color=brand_color,
-                        brand_logo_path=brand_logo)
-                    report_path = pptx_generator.generate_report(results, output, lang)
-                echo(f"✅ Report generated: {report_path}")
-                if report_format == 'pptx':
-                    echo(f"💡 You can now edit the report in PowerPoint and export to PDF when ready.")
-            except Exception as e:
-                # The user asked for a report and did not get one: that is
-                # a command failure, not a warning — exit non-zero.
-                fail(f"Error generating report: {e}")
+            if generate_report:
+                emit_report(results)
 
     except click.exceptions.Exit:
         # fail() signals fatal errors via click Exit, which subclasses
