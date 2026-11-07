@@ -18,6 +18,10 @@ class StructuredDataModule:
     """Module to validate Schema/Structured Data (JSON-LD, Microdata, RDFa)."""
     
     SCHEMA_TYPES = {
+        # Base/general-purpose types every schema.org item descends from;
+        # they appear constantly in multi-type declarations.
+        'Thing', 'Intangible', 'Enumeration', 'StructuredValue',
+        'MedicalEntity', 'Audience',
         # Core pages and page elements
         'WebPage', 'WebSite', 'ItemPage', 'AboutPage', 'ContactPage',
         'CollectionPage', 'ProfilePage', 'SearchResultsPage', 'CheckoutPage',
@@ -343,22 +347,22 @@ class StructuredDataModule:
                 continue
             
             # itemtype is a space-separated list of type URLs per the
-            # microdata spec; check every declared type, not just the
-            # last token of the raw attribute.
+            # microdata spec. A multi-type item is valid when at least one
+            # token is a recognised schema.org type; flagging every
+            # unlisted token cried wolf on 'Thing Product' declarations.
             schema_types = [
                 declared.rstrip('/').rsplit('/', 1)[-1]
                 for declared in itemtype.split()
             ]
 
-            for schema_type in schema_types:
-                if schema_type not in self.SCHEMA_TYPES:
-                    issues.append({
-                        'issue_type': 'microdata_unknown_type',
-                        'url': page_url,
-                        'source_page': page_url,
-                        'description': f'Unknown microdata type: {schema_type}',
-                        'severity': 'medium'
-                    })
+            if schema_types and not any(t in self.SCHEMA_TYPES for t in schema_types):
+                issues.append({
+                    'issue_type': 'microdata_unknown_type',
+                    'url': page_url,
+                    'source_page': page_url,
+                    'description': f'Unknown microdata type: {", ".join(schema_types)}',
+                    'severity': 'medium'
+                })
         
         return issues
     
@@ -387,20 +391,21 @@ class StructuredDataModule:
                 continue
             
             # typeof is a space-separated list of terms/CURIEs/URLs per
-            # the RDFa spec; check every declared type.
+            # the RDFa spec. Like microdata, the element counts as typed
+            # when at least one token is a recognised schema.org type;
+            # unlisted extras are legitimate (base types, vocab terms).
             schema_types = [
                 declared.rstrip('/').rsplit(':', 1)[-1].rsplit('/', 1)[-1]
                 for declared in typeof_value.split()
             ]
 
-            for schema_type in schema_types:
-                if schema_type not in self.SCHEMA_TYPES:
-                    issues.append({
-                        'issue_type': 'rdfa_unknown_type',
-                        'url': page_url,
-                        'source_page': page_url,
-                        'description': f'Unknown RDFa type: {schema_type}',
-                        'severity': 'medium'
-                    })
+            if schema_types and not any(t in self.SCHEMA_TYPES for t in schema_types):
+                issues.append({
+                    'issue_type': 'rdfa_unknown_type',
+                    'url': page_url,
+                    'source_page': page_url,
+                    'description': f'Unknown RDFa type: {", ".join(schema_types)}',
+                    'severity': 'medium'
+                })
         
         return issues
