@@ -4,10 +4,10 @@
 """Detection of JavaScript-rendered sites (SPAs) from the crawled HTML.
 
 The crawler fetches raw HTML without executing JavaScript, so on a SPA the
-analysis sees an empty app shell and reports missing titles, empty H1s and
+the analysis sees an empty app shell and reports missing titles, empty H1s and
 thin content that do not match what a browser shows. When a significant
 fraction of the crawled pages looks JS-rendered, the report carries one
-low-severity notice instead of that misleading cascade of issues.
+low-severity notice alongside those issues (they are not suppressed).
 """
 
 import re
@@ -127,6 +127,12 @@ class SpaDetectionModule:
         lowered = html.lower()
         soup = BeautifulSoup(html, 'html.parser')
 
+        # Every heuristic is an app-shell symptom: a server-rendered page
+        # with plenty of visible text is never JS-rendered, even when it
+        # carries a noscript banner or an empty legacy mount point.
+        if len(soup.get_text(' ', strip=True)) >= _SHELL_TEXT_CHARS:
+            return False
+
         if self._has_empty_root_container(soup) or self._has_noscript_warning(soup):
             return True
 
@@ -137,7 +143,7 @@ class SpaDetectionModule:
         if not any(marker in lowered for marker in _FRAMEWORK_MARKERS) \
                 and not _FRAMEWORK_SCRIPT_RE.search(html):
             return False
-        return len(soup.get_text(' ', strip=True)) < _SHELL_TEXT_CHARS
+        return True
 
     def _has_empty_root_container(self, soup: BeautifulSoup) -> bool:
         """

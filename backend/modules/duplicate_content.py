@@ -7,6 +7,11 @@ from database import Database
 from core.soup import page_title, soup_for
 
 
+def _text_key(text: str) -> str:
+    """Case/whitespace-insensitive key; the original is kept for messages."""
+    return ' '.join(text.split()).casefold()
+
+
 class DuplicateContentModule:
     """Module to detect duplicate titles and descriptions across pages"""
     
@@ -34,6 +39,8 @@ class DuplicateContentModule:
         
         titles = {}
         descriptions = {}
+        title_display = {}
+        desc_display = {}
         
         for page in pages:
             if not page.get('html'):
@@ -53,17 +60,18 @@ class DuplicateContentModule:
                 None)
             
             if title_match:
-                if title_match not in titles:
-                    titles[title_match] = []
-                titles[title_match].append(url)
-            
+                key = _text_key(title_match)
+                titles.setdefault(key, []).append(url)
+                title_display.setdefault(key, title_match)
+
             if desc_match:
-                if desc_match not in descriptions:
-                    descriptions[desc_match] = []
-                descriptions[desc_match].append(url)
-        
-        for title, urls in titles.items():
+                key = _text_key(desc_match)
+                descriptions.setdefault(key, []).append(url)
+                desc_display.setdefault(key, desc_match)
+
+        for key, urls in titles.items():
             if len(urls) > 1:
+                title = title_display[key]
                 for url in urls:
                     issue = {
                         'issue_type': 'duplicate_title',
@@ -82,8 +90,9 @@ class DuplicateContentModule:
                         severity='medium'
                     )
         
-        for desc, urls in descriptions.items():
+        for key, urls in descriptions.items():
             if len(urls) > 1:
+                desc = desc_display[key]
                 for url in urls:
                     issue = {
                         'issue_type': 'duplicate_description',

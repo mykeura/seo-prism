@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEO-Prism-Commercial
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
+import re
 from typing import List, Dict
 from core.soup import soup_for
 from database import Database
@@ -38,7 +39,10 @@ class MetaRobotsModule:
             url = page['url']
             soup = soup_for(page)
             
-            meta_robots = soup.find_all('meta', attrs={'name': lambda x: x and x.lower() == 'robots'})
+            meta_robots = soup.find_all('meta', attrs={
+                'name': lambda x: isinstance(x, str)
+                and x.strip().lower() in ('robots', 'googlebot', 'bingbot')
+            })
             
             if not meta_robots:
                 continue
@@ -53,7 +57,7 @@ class MetaRobotsModule:
                 if not content:
                     continue
 
-                for directive in (d.strip() for d in content.split(',')):
+                for directive in (d for d in re.split(r'[\s,]+', content) if d):
                     expanded = ('noindex', 'nofollow') if directive == 'none' else (directive,)
                     for item in expanded:
                         if item not in seen:

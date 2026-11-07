@@ -15,9 +15,14 @@ Analyzes canonical tags for SEO issues including:
 
 from bs4 import BeautifulSoup
 from core.soup import soup_for
-from core.url_utils import is_local
+from core.url_utils import is_local, normalize_url
 from urllib.parse import urlparse, urljoin, urlunparse
 from typing import List, Dict, Optional, Set
+
+
+def _rel_is(value, expected: str) -> bool:
+    """bs4 passes multi-valued rel attributes to callables token by token."""
+    return isinstance(value, str) and value.strip().lower() == expected
 
 
 class CanonicalTagsModule:
@@ -148,10 +153,15 @@ class CanonicalTagsModule:
                                             canonical_href)
                     normalized_canonical = self._normalize_url(canonical_url)
                 except ValueError:
-                    # Malformed canonical href (e.g. a broken IPv6
-                    # literal): unresolvable and unclassifiable — skip it
-                    # like the tags that never reach canonical_map
-                    # instead of letting urlparse kill the whole scan.
+                    # A malformed href is a real canonical defect: report it
+                    # instead of skipping the whole page in silence.
+                    self._report(issues, scan_id, {
+                        'issue_type': 'canonical_invalid_href',
+                        'url': page_url,
+                        'source_page': page_url,
+                        'description': f'Canonical tag has an unresolvable href: {canonical_href}',
+                        'severity': 'medium'
+                    })
                     continue
 
                 normalized_page_url = self._normalize_url(page_url)
@@ -235,7 +245,7 @@ class CanonicalTagsModule:
         later; when every tag is empty the first is returned so the page
         is still reported as empty_canonical.
         """
-        tags = soup.find_all('link', rel='canonical')
+        tags = soup.find_all('link', rel=lambda v: _rel_is(v, 'canonical'))
         if not tags:
             return None
         for tag in tags:
@@ -255,7 +265,7 @@ class CanonicalTagsModule:
             Canonical URL or None
         """
         soup = BeautifulSoup(html, 'html.parser')
-        canonical_tag = soup.find('link', rel='canonical')
+        canonical_tag = soup.find('link', rel=lambda v: _rel_is(v, 'canonical'))
         if canonical_tag and canonical_tag.get('href'):
             href = canonical_tag.get('href', '').strip()
             return urljoin(page_url, href)
@@ -299,18 +309,9 @@ class CanonicalTagsModule:
         Returns:
             Normalized URL
         """
-        parsed = urlparse(url)
-        
-        # Scheme and host are case-insensitive; the path is not. Lowercasing
-        # the whole URL hid real 404s on case-sensitive servers.
-        return urlunparse((
-            parsed.scheme.lower(),
-            parsed.netloc.lower(),
-            parsed.path.rstrip('/'),
-            '',
-            parsed.query,
-            '',
-        ))
+        # Delegate to the shared helper: it also drops redundant default
+        # ports, so 'https://ex.com:443/page' equals 'https://ex.com/page'.
+        return normalize_url(url)
     
     def _has_url_variation(self, url1: str, url2: str) -> bool:
         """
@@ -336,7 +337,7 @@ class CanonicalTagsModule:
             return True
         
         if parsed1.scheme != parsed2.scheme:
-            return True
+            return hostname1.replace('www.', '') == hostname2.replace('www.', '')
         
         return False
     
@@ -361,7 +362,8 @@ class CanonicalTagsModule:
             if hostname1.replace('www.', '') == hostname2.replace('www.', ''):
                 return 'www/non-www variation'
         
-        if parsed1.scheme != parsed2.scheme:
+        if (parsed1.scheme != parsed2.scheme
+                and hostname1.replace('www.', '') == hostname2.replace('www.', '')):
             return 'http/https variation'
         
         return 'URL variation'

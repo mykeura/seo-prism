@@ -150,6 +150,23 @@ class MetaTagsModule:
                 )
             else:
                 current_h1 = (h1_texts_by_url.get(page_url) or [''])[0]
+                if not current_h1:
+                    issue = {
+                        'issue_type': 'empty_h1',
+                        'url': page_url,
+                        'source_page': page_url,
+                        'description': 'The page contains an H1 header with no text content',
+                        'severity': 'high'
+                    }
+                    issues.append(issue)
+                    self.db.add_issue(
+                        scan_id=scan_id,
+                        issue_type='empty_h1',
+                        url=page_url,
+                        source_page=page_url,
+                        description=issue['description'],
+                        severity='high'
+                    )
                 other_urls = list(dict.fromkeys(
                     url for url in h1_pages.get(current_h1, [])
                     if url != page_url

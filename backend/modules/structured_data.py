@@ -272,7 +272,13 @@ class StructuredDataModule:
                 })
             return
 
-        known_types = [t for t in schema_types if t in self.SCHEMA_TYPES]
+        # @type may be an IRI ('https://schema.org/Product') or a CURIE
+        # ('schema:Product'); compare the bare type name like microdata/RDFa.
+        normalized_types = [
+            t.rstrip('/').rsplit(':', 1)[-1].rsplit('/', 1)[-1]
+            for t in schema_types
+        ]
+        known_types = [t for t in normalized_types if t in self.SCHEMA_TYPES]
 
         if not known_types:
             # Only report unknown type for top-level schemas

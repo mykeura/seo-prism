@@ -32,6 +32,11 @@ _LEGACY_LANGUAGE_CODES = frozenset({'sh', 'mo', 'iw', 'in', 'ji', 'jw'})
 _HREFLANG_SYNTAX = re.compile(r'^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$')
 
 
+def _rel_is(value, expected: str) -> bool:
+    """bs4 passes multi-valued rel attributes to callables token by token."""
+    return isinstance(value, str) and value.strip().lower() == expected
+
+
 def is_valid_hreflang_code(code: str) -> bool:
     """Validate a BCP-47 language tag without rejecting unlisted languages."""
     normalized = (code or '').strip().lower()
@@ -85,12 +90,13 @@ class HreflangModule:
             url = page['url']
             soup = soup_for(page)
             
-            hreflang_links = soup.find_all('link', attrs={'rel': 'alternate', 'hreflang': True})
+            hreflang_links = soup.find_all('link', attrs={'rel': lambda v: _rel_is(v, 'alternate'), 'hreflang': True})
             
             if not hreflang_links:
                 continue
             
             hreflang_data = []
+            invalid_hreflangs = []
             for link in hreflang_links:
                 # BCP-47 codes are case-insensitive; kept lowercase so
                 # 'EN' and 'en' dedupe, match x-default and cross-page
@@ -98,28 +104,34 @@ class HreflangModule:
                 hreflang_value = link.get('hreflang', '').strip().lower()
                 href_value = link.get('href', '').strip()
 
-                if hreflang_value and href_value:
-                    try:
-                        # Resolved against the effective base like canonical
-                        # URLs: a relative href must still match the page
-                        # URL for the self-reference/return-link checks.
-                        resolved_href = urljoin(page.get('base_url') or url,
-                                                href_value)
-                    except ValueError:
-                        # A malformed href (e.g. a broken IPv6 literal)
-                        # can never resolve or match anything: drop the
-                        # tag like the unusable entries already skipped
-                        # above instead of aborting the whole scan.
-                        continue
-                    hreflang_data.append({
-                        'hreflang': hreflang_value,
-                        'href': resolved_href
-                    })
-            
-            issues.extend(self._check_self_referencing(url, hreflang_data))
+                if not hreflang_value:
+                    continue
+                if not href_value:
+                    invalid_hreflangs.append({'hreflang': hreflang_value, 'href': ''})
+                    continue
+                try:
+                    # Resolved against the effective base like canonical
+                    # URLs: a relative href must still match the page
+                    # URL for the self-reference/return-link checks.
+                    resolved_href = urljoin(page.get('base_url') or url,
+                                            href_value)
+                except ValueError:
+                    invalid_hreflangs.append({'hreflang': hreflang_value, 'href': href_value})
+                    continue
+                hreflang_data.append({
+                    'hreflang': hreflang_value,
+                    'href': resolved_href
+                })
+
+            # A tag whose href is unusable cannot satisfy a self-reference;
+            # only ask for one when at least one annotation is resolvable.
+            if hreflang_data:
+                issues.extend(self._check_self_referencing(url, hreflang_data))
             issues.extend(self._check_x_default(url, hreflang_data))
             issues.extend(self._check_duplicate_codes(url, hreflang_data))
-            issues.extend(self._check_invalid_codes(url, hreflang_data))
+            # Invalid hrefs must not hide an invalid language code.
+            issues.extend(self._check_invalid_codes(
+                url, hreflang_data + invalid_hreflangs))
             issues.extend(self._check_return_links(url, hreflang_data, pages))
             issues.extend(self._check_missing_canonical(url, soup))
         
@@ -269,7 +281,7 @@ class HreflangModule:
                 continue
             
             soup = soup_for(page)
-            hreflang_links = soup.find_all('link', attrs={'rel': 'alternate', 'hreflang': True})
+            hreflang_links = soup.find_all('link', attrs={'rel': lambda v: _rel_is(v, 'alternate'), 'hreflang': True})
             
             page_hreflangs = {}
             page_base = page.get('base_url') or page['url']
@@ -336,10 +348,10 @@ class HreflangModule:
         """
         issues = []
         
-        has_hreflang = soup.find('link', attrs={'rel': 'alternate', 'hreflang': True})
+        has_hreflang = soup.find('link', attrs={'rel': lambda v: _rel_is(v, 'alternate'), 'hreflang': True})
         
         if has_hreflang:
-            canonical = soup.find('link', attrs={'rel': 'canonical'})
+            canonical = soup.find('link', attrs={'rel': lambda v: _rel_is(v, 'canonical')})
             
             if not canonical:
                 issues.append({

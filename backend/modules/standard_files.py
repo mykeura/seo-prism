@@ -233,17 +233,26 @@ class StandardFilesModule:
             True if file exists, False otherwise
         """
         try:
-            async with session.head(url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
-                if response.status == 200:
+            async with session.head(url, headers=_HEADERS,
+                                    timeout=aiohttp.ClientTimeout(total=10),
+                                    allow_redirects=True) as response:
+                if response.status == 200 and not self._is_html_shell(response):
                     return True
         except Exception:
             pass
 
         try:
-            async with session.get(url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
-                return response.status == 200
+            async with session.get(url, headers=_HEADERS,
+                                   timeout=aiohttp.ClientTimeout(total=10),
+                                   allow_redirects=True) as response:
+                return response.status == 200 and not self._is_html_shell(response)
         except Exception:
             return False
+
+    @staticmethod
+    def _is_html_shell(response) -> bool:
+        """Catch-all SPAs answer 200 text/html for every path; that is not a file."""
+        return 'text/html' in response.headers.get('Content-Type', '').lower()
     
     async def _find_sitemaps(self, session: aiohttp.ClientSession, base_url: str, base_domain: str) -> List[str]:
         """

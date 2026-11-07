@@ -162,8 +162,8 @@ class TestDuplicateContentModule:
         duplicate_desc_issues = [i for i in issues if i['issue_type'] == 'duplicate_description']
         assert len(duplicate_desc_issues) == 2
     
-    def test_analyze_case_sensitive_titles(self, temp_db, sample_scan_id):
-        """Test that duplicate detection is case-sensitive."""
+    def test_analyze_case_insensitive_titles(self, temp_db, sample_scan_id):
+        """Titles differing only in case are duplicates, like duplicate_h1."""
         module = DuplicateContentModule(temp_db)
         
         pages = [
@@ -180,8 +180,20 @@ class TestDuplicateContentModule:
         issues = module.analyze(sample_scan_id, pages)
         
         duplicate_title_issues = [i for i in issues if i['issue_type'] == 'duplicate_title']
-        assert len(duplicate_title_issues) == 0
-    
+        assert len(duplicate_title_issues) == 2
+
+    def test_analyze_internal_whitespace_in_titles(self, temp_db, sample_scan_id):
+        """Repeated internal whitespace must not hide a duplicate title."""
+        module = DuplicateContentModule(temp_db)
+        pages = [
+            {'url': 'https://example.com/page1',
+             'html': '<html><head><title>My Page</title></head><body>A</body></html>'},
+            {'url': 'https://example.com/page2',
+             'html': '<html><head><title>My  Page</title></head><body>B</body></html>'},
+        ]
+        issues = module.analyze(sample_scan_id, pages)
+        assert len([i for i in issues if i['issue_type'] == 'duplicate_title']) == 2
+
     def test_analyze_whitespace_in_titles(self, temp_db, sample_scan_id):
         """Test that whitespace is trimmed from titles."""
         module = DuplicateContentModule(temp_db)
