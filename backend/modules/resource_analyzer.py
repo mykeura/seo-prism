@@ -135,9 +135,8 @@ class ResourceAnalyzer:
             return 'other'
 
         if page.get('is_resource'):
-            parsed = urlparse(url)
-            path = parsed.path.lower()
-            
+            path = self._url_path(url)
+
             if path.endswith(('.css')):
                 return 'css'
             elif path.endswith(('.js', '.mjs')):
@@ -149,13 +148,12 @@ class ResourceAnalyzer:
         
         if self._is_error_response(page):
             return 'other'
-        
+
         if page.get('html'):
             return 'html'
-        
-        parsed = urlparse(url)
-        path = parsed.path.lower()
-        
+
+        path = self._url_path(url)
+
         if path.endswith(('.html', '.htm', '.xhtml', '.php', '.asp', '.aspx')):
             return 'html'
         elif path.endswith(('.css')):
@@ -166,7 +164,20 @@ class ResourceAnalyzer:
             return 'image'
         else:
             return 'other'
-    
+
+    @staticmethod
+    def _url_path(url: str) -> str:
+        """Lowercased path of a URL, '' when it cannot be parsed at all.
+
+        A malformed raw URL (e.g. a broken IPv6 literal kept verbatim by
+        the crawler's failed-fetch result) must not crash the analysis:
+        an extension-less path simply classifies the entry as 'other'.
+        """
+        try:
+            return urlparse(url).path.lower()
+        except ValueError:
+            return ''
+
     def get_resource_percentages(self, analysis: Dict) -> Dict:
         """
         Calculate percentages for each resource type.
