@@ -5,7 +5,16 @@
 // they are served over plain http far more often than not. IP patterns
 // require four numeric octets so look-alike public domains such as
 // '10.evil.com' or '192.168.1.1.attacker.com' stay on https.
-const LOCAL_HOST = /^(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\]|[^/:]+\.(test|local)|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?(\/|$)/i
+const OCTET = /(?:25[0-5]|2[0-4]\d|1?\d?\d)/
+const LOCAL_HOST = new RegExp(
+  '^(localhost|127\\.' + OCTET.source + '\\.' + OCTET.source + '\\.' + OCTET.source +
+  '|\\[::1\\]|[^/:]+\\.(test|local)' +
+  '|192\\.168\\.' + OCTET.source + '\\.' + OCTET.source +
+  '|10\\.' + OCTET.source + '\\.' + OCTET.source + '\\.' + OCTET.source +
+  '|172\\.(1[6-9]|2\\d|3[01])\\.' + OCTET.source + '\\.' + OCTET.source +
+  ')(:\\d+)?(\\/|$)',
+  'i',
+)
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 

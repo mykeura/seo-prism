@@ -31,6 +31,15 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl('ftp://example.com')).toBe('ftp://example.com')
   })
 
+  it('rejects out-of-range octets and public look-alikes', () => {
+    expect(normalizeUrl('127.999.999.999')).toBe('https://127.999.999.999')
+    expect(normalizeUrl('192.168.999.999')).toBe('https://192.168.999.999')
+    expect(normalizeUrl('172.32.1.1')).toBe('https://172.32.1.1')
+    expect(normalizeUrl('10.evil.com')).toBe('https://10.evil.com')
+    expect(normalizeUrl('192.168.evil.com')).toBe('https://192.168.evil.com')
+    expect(normalizeUrl('172.16.0.10:8080')).toBe('http://172.16.0.10:8080')
+  })
+
   it('returns an empty string for blank input', () => {
     expect(normalizeUrl('')).toBe('')
     expect(normalizeUrl('   ')).toBe('')

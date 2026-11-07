@@ -177,6 +177,7 @@ export const en = {
         '404': '404',
         redirect: 'Redirects',
         variations: 'Variations',
+        unreachable: 'Unreachable',
         missing: 'Missing',
       },
       emptyTab: {
@@ -185,6 +186,7 @@ export const en = {
         '404': 'No canonical 404 issues found',
         redirect: 'No canonical redirect issues found',
         variations: 'No canonical variation issues found',
+        unreachable: 'No unreachable canonical issues found',
         missing: 'No missing canonical issues found',
       },
     },
@@ -245,6 +247,7 @@ export const en = {
     missing_h1: 'Missing H1 Header',
     multiple_h1_same_page: 'Multiple H1 Headers on Same Page',
     duplicate_h1: 'Duplicate H1 Header',
+    empty_h1: 'Empty H1 Header',
     invalid_header_hierarchy: 'Invalid Header Hierarchy',
     hreflang_missing_self_reference: 'Hreflang Missing Self Reference',
     hreflang_missing_x_default: 'Hreflang Missing x-default',
@@ -258,6 +261,8 @@ export const en = {
     canonical_url_variation: 'Canonical URL Variation',
     missing_canonical: 'Missing Canonical',
     empty_canonical: 'Empty Canonical',
+    canonical_unreachable: 'Canonical Pointing to an Unreachable URL',
+    canonical_invalid_href: 'Canonical With an Invalid URL',
     orphan_page: 'Orphan Page',
     missing_structured_data: 'Missing Structured Data',
     missing_json_ld: 'Missing JSON-LD',
@@ -272,6 +277,7 @@ export const en = {
     missing_rdfa: 'Missing RDFa',
     rdfa_unknown_type: 'RDFa Unknown Type',
     thin_content: 'Thin Content',
+    spa_detected: 'JavaScript-Rendered Site (SPA)',
   } as Record<string, string>,
 }
 

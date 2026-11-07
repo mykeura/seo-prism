@@ -14,13 +14,14 @@ import {
   getCanonicalChains,
   getCanonicalIssues,
   getCanonicalRedirect,
+  getCanonicalUnreachable,
   getCanonicalVariations,
   getMissingCanonical,
 } from '../../filters'
 import { useT } from '../../i18n'
 import type { Issue } from '../../types'
 
-type CanonicalTab = 'all' | 'chains' | '404' | 'redirect' | 'variations' | 'missing'
+type CanonicalTab = 'all' | 'chains' | '404' | 'redirect' | 'variations' | 'missing' | 'unreachable'
 
 export function CanonicalSection({ issues }: { issues: Issue[] }) {
   const t = useT()
@@ -32,6 +33,7 @@ export function CanonicalSection({ issues }: { issues: Issue[] }) {
   const canonicalIssues = getCanonicalIssues(issues)
   const canonicalChains = getCanonicalChains(canonicalIssues)
   const canonical404 = getCanonical404(canonicalIssues)
+  const canonicalUnreachable = getCanonicalUnreachable(canonicalIssues)
   const canonicalRedirect = getCanonicalRedirect(canonicalIssues)
   const canonicalVariations = getCanonicalVariations(canonicalIssues)
   const missingCanonical = getMissingCanonical(canonicalIssues)
@@ -42,6 +44,7 @@ export function CanonicalSection({ issues }: { issues: Issue[] }) {
     canonicalTab === '404' ? canonical404 :
     canonicalTab === 'redirect' ? canonicalRedirect :
     canonicalTab === 'variations' ? canonicalVariations :
+    canonicalTab === 'unreachable' ? canonicalUnreachable :
     missingCanonical
 
   return (
@@ -69,6 +72,7 @@ export function CanonicalSection({ issues }: { issues: Issue[] }) {
                 { id: '404', label: '404', count: canonical404.length },
                 { id: 'redirect', label: t.sections.canonical.tabs.redirect, count: canonicalRedirect.length },
                 { id: 'variations', label: t.sections.canonical.tabs.variations, count: canonicalVariations.length },
+                { id: 'unreachable', label: t.sections.canonical.tabs.unreachable, count: canonicalUnreachable.length },
                 { id: 'missing', label: t.sections.canonical.tabs.missing, count: missingCanonical.length },
               ]}
               active={canonicalTab}

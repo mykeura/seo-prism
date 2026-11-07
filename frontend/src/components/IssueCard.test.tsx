@@ -43,6 +43,12 @@ describe('IssueCard', () => {
     expect(screen.getByText('https://example.com/from')).toBeInTheDocument()
   })
 
+  it('normalizes an unknown severity instead of showing the raw value', () => {
+    render(<IssueCard issue={issue('broken_link', 'critical', 'https://example.com/z', { description: undefined })} />)
+    expect(screen.getByText('Medium')).toBeInTheDocument()
+    expect(screen.queryByText('critical')).toBeNull()
+  })
+
   it('falls back to the raw type for unknown issue types', () => {
     render(<IssueCard issue={issue('brand_new_type', 'low', 'https://example.com/z', { description: undefined })} />)
     expect(screen.getByText('brand_new_type')).toBeInTheDocument()

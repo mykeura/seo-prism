@@ -4,10 +4,10 @@
 import { Badge } from './ui/badge'
 import { cn } from '../lib/utils'
 import {
+  effectiveSeverity,
   getIssueIcon,
   getIssueTypeLabel,
   getSeverityColor,
-  isSeverity,
   severityFill,
 } from '../issueMeta'
 import { useT } from '../i18n'
@@ -37,12 +37,11 @@ export function IssueCard({
   const t = useT()
   const resolvedUrlLabel = urlLabel ?? t.common.url
   const resolvedSourceLabel = sourceLabel ?? t.common.source
+  const severity = effectiveSeverity(issue.severity)
   const accent =
     tone === 'success'
       ? 'bg-success-400'
-      : isSeverity(issue.severity)
-        ? severityFill[issue.severity]
-        : 'bg-white/20'
+      : severityFill[severity]
 
   const showSource =
     issue.source_page &&
@@ -68,8 +67,8 @@ export function IssueCard({
             {getIssueTypeLabel(issue.issue_type, t.issueTypes)}
           </span>
         </div>
-        <Badge variant={getSeverityColor(issue.severity)}>
-          {t.severity[issue.severity] ?? issue.severity}
+        <Badge variant={getSeverityColor(severity)}>
+          {t.severity[severity]}
         </Badge>
       </div>
 

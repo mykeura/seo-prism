@@ -113,11 +113,8 @@ export function getHreflangIssues(issues: Issue[]): Issue[] {
 
 export function getCanonicalIssues(issues: Issue[]): Issue[] {
   return issues.filter(issue =>
+    issue.issue_type.startsWith('canonical_') ||
     issue.issue_type === 'empty_canonical' ||
-    issue.issue_type === 'canonical_chain' ||
-    issue.issue_type === 'canonical_to_404' ||
-    issue.issue_type === 'canonical_to_redirect' ||
-    issue.issue_type === 'canonical_url_variation' ||
     issue.issue_type === 'missing_canonical'
   )
 }
@@ -131,6 +128,12 @@ export function getCanonicalChains(issues: Issue[]): Issue[] {
 export function getCanonical404(issues: Issue[]): Issue[] {
   return issues.filter(issue =>
     issue.issue_type === 'canonical_to_404'
+  )
+}
+
+export function getCanonicalUnreachable(issues: Issue[]): Issue[] {
+  return issues.filter(issue =>
+    issue.issue_type === 'canonical_unreachable'
   )
 }
 
@@ -198,6 +201,7 @@ export function getHeaderIssues(issues: Issue[]): Issue[] {
     issue.issue_type === 'missing_h1' ||
     issue.issue_type === 'multiple_h1_same_page' ||
     issue.issue_type === 'duplicate_h1' ||
+    issue.issue_type === 'empty_h1' ||
     issue.issue_type === 'invalid_header_hierarchy'
   )
 }
