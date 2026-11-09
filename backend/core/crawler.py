@@ -355,8 +355,10 @@ class Crawler:
                             redirect_chain)
                     self.visited_urls.add(final_url)
 
-                content_type = response.headers.get('Content-Type', '')
-                if 'text/html' not in content_type:
+                content_type = response.headers.get(
+                    'Content-Type', '').lower()
+                if ('text/html' not in content_type
+                        and 'application/xhtml+xml' not in content_type):
                     result = {
                         'url': final_url,
                         'status': status,

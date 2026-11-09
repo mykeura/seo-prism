@@ -93,3 +93,40 @@ class TestScanPipelineE2E:
             assert stored['scan']['total_pages'] == result['html_page_count']
         finally:
             db.close()
+
+
+class TestHtmlContentTypeDetection:
+    """HTML detection must be case-insensitive and accept XHTML."""
+
+    @pytest.mark.parametrize('content_type', [
+        'Text/HTML; charset=utf-8',
+        'application/xhtml+xml',
+    ])
+    def test_non_lowercase_html_types_are_scanned(self, content_type):
+        body = _page('Home', []).encode()
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header('Content-Type', content_type)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f'http://127.0.0.1:{server.server_address[1]}/'
+        db = Database(':memory:')
+        try:
+            result = asyncio.run(
+                run_scan_pipeline(db, base, max_pages=10, ignore_robots=True)
+            )
+            assert result['html_page_count'] == 1
+        finally:
+            db.close()
+            server.shutdown()
+            server.server_close()

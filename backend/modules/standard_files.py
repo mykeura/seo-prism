@@ -252,7 +252,9 @@ class StandardFilesModule:
     @staticmethod
     def _is_html_shell(response) -> bool:
         """Catch-all SPAs answer 200 text/html for every path; that is not a file."""
-        return 'text/html' in response.headers.get('Content-Type', '').lower()
+        content_type = response.headers.get('Content-Type', '').lower()
+        return ('text/html' in content_type
+                or 'application/xhtml+xml' in content_type)
     
     async def _find_sitemaps(self, session: aiohttp.ClientSession, base_url: str, base_domain: str) -> List[str]:
         """
@@ -323,8 +325,10 @@ class StandardFilesModule:
         try:
             async with session.get(base_url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 if response.status == 200:
-                    content_type = response.headers.get('Content-Type', '')
-                    if 'text/html' in content_type:
+                    content_type = response.headers.get(
+                        'Content-Type', '').lower()
+                    if ('text/html' in content_type
+                            or 'application/xhtml+xml' in content_type):
                         html = await response.text()
                         soup = BeautifulSoup(html, 'html.parser')
                         
