@@ -33,6 +33,11 @@ _MAX_EXTERNAL_LINKS_TO_VERIFY = 500
 # past 10 MB contributes no extra links worth parsing anyway.
 _MAX_HTML_BODY_BYTES = 10 * 1024 * 1024
 
+# <link> rels whose href names an origin to warm up, not a fetchable
+# resource: fonts.gstatic.com/ answers 404 at its root, so verifying it
+# would report a phantom broken_resource.
+_NON_RESOURCE_LINK_RELS = frozenset({'preconnect', 'dns-prefetch'})
+
 
 def _site_key(url: str) -> str:
     """Dedupe key matching _is_same_domain: scheme and leading www ignored."""
@@ -541,9 +546,15 @@ class Crawler:
                     absolute_url = resolve_relative_url(base_url, href)
                 except ValueError:
                     continue
+                rel_tokens = [token.lower()
+                              for token in (link_tag.get('rel') or [])]
+                if rel_tokens and all(
+                        token in _NON_RESOURCE_LINK_RELS
+                        for token in rel_tokens):
+                    continue
                 all_resources.append({
                     'url': absolute_url,
-                    'type': link_tag.get('rel', [''])[0] if link_tag.get('rel') else 'link',
+                    'type': rel_tokens[0] if rel_tokens else 'link',
                     'source': base_url
                 })
         

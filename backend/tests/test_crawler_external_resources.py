@@ -176,3 +176,100 @@ class TestHeadUnsupportedFallback:
 
         assert result['status'] == 404
         assert session.get_calls == []
+
+
+class TestLinkRelResources:
+    """<link> rels that name an origin, not a resource, are not verified."""
+
+    def _extract(self, html):
+        from bs4 import BeautifulSoup
+        crawler = Crawler(_BASE)
+        soup = BeautifulSoup(html, 'html.parser')
+        _, resources = crawler._extract_links(soup, _BASE)
+        return resources
+
+    def test_origin_rels_are_not_recorded_as_resources(self):
+        html = '''<html><head>
+<link rel="preconnect" href="https://cdn.other.test">
+<link rel="dns-prefetch" href="//cdn.other.test">
+<link rel="preconnect stylesheet" href="/mixed.css">
+</head><body></body></html>'''
+        resources = self._extract(html)
+        urls = [r['url'] for r in resources]
+
+        assert 'https://cdn.other.test' not in urls
+        assert 'http://site.test/mixed.css' in urls
+
+    def test_link_rel_is_lowercased_for_the_resource_type(self):
+        html = ('<html><head>'
+                '<link rel="Stylesheet" href="/main.css">'
+                '</head><body></body></html>')
+        resources = self._extract(html)
+
+        stylesheet = [r for r in resources if r['url'].endswith('/main.css')]
+        assert len(stylesheet) == 1
+        assert stylesheet[0]['type'] == 'stylesheet'
+
+
+class TestLinkRelEndToEnd:
+    """A preconnect origin must not become a broken_resource report."""
+
+    def _serve(self, handler):
+        import functools
+        import http.server
+        import threading
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        return server
+
+    def test_preconnect_and_mixed_case_stylesheet(self, temp_db):
+        import http.server
+        from core.pipeline import run_scan_pipeline
+
+        class _OriginHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(404)
+                self.end_headers()
+
+            def do_HEAD(self):
+                self.send_response(404)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        origin = self._serve(_OriginHandler)
+        origin_port = origin.server_address[1]
+
+        page = (f'<html><head><title>T</title>'
+                f'<link rel="preconnect" href="http://127.0.0.1:{origin_port}">'
+                f'<link rel="Stylesheet" href="/missing.css">'
+                f'</head><body>body</body></html>').encode()
+
+        class _SiteHandler(_OriginHandler):
+            def do_GET(self):
+                if self.path == '/':
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                    self.send_header('Content-Length', str(len(page)))
+                    self.end_headers()
+                    self.wfile.write(page)
+                else:
+                    super().do_GET()
+
+        site = self._serve(_SiteHandler)
+        base = f'http://127.0.0.1:{site.server_address[1]}/'
+        try:
+            result = asyncio.run(
+                run_scan_pipeline(temp_db, base, max_pages=5,
+                                  ignore_robots=True))
+        finally:
+            site.shutdown()
+            site.server_close()
+            origin.shutdown()
+            origin.server_close()
+
+        types = [i['issue_type'] for i in result['issues']]
+        assert types.count('broken_stylesheet') == 1
+        assert 'broken_resource' not in types
