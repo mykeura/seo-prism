@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEO-Prism-Commercial
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
+import os
 import sqlite3
 from datetime import datetime, timezone
 from typing import List, Dict, Optional
@@ -25,17 +26,36 @@ def _iso_utc(value: str) -> str:
     return parsed.astimezone(timezone.utc).isoformat()
 
 
+# Anchored to this file so the default history is the same for the CLI,
+# the API and the MCP server no matter the working directory. A bare
+# 'scans.db' would resolve against the cwd and split the history.
+DEFAULT_DB_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), 'scans.db')
+
+
 class Database:
     """SQLite database for storing scan results."""
-    
-    def __init__(self, db_path: str = "scans.db"):
+
+    @staticmethod
+    def resolve_path(db_path: Optional[str] = None) -> str:
+        """DB file to open: explicit arg, else SEO_PRISM_DB_PATH, else default."""
+        if db_path:
+            return db_path
+        env_path = os.environ.get('SEO_PRISM_DB_PATH', '').strip()
+        if env_path:
+            return env_path
+        return DEFAULT_DB_PATH
+
+    def __init__(self, db_path: Optional[str] = None):
         """
         Initialize database connection.
-        
+
         Args:
-            db_path: Path to SQLite database file
+            db_path: Path to SQLite database file; when omitted, the
+                SEO_PRISM_DB_PATH environment variable or the default
+                next to this file is used.
         """
-        self.db_path = db_path
+        self.db_path = self.resolve_path(db_path)
         self.conn = None
         self._connect()
         self._create_tables()
