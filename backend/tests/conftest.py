@@ -17,6 +17,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from database import Database
 
 
+@pytest.fixture(autouse=True)
+def _isolate_default_db(tmp_path, monkeypatch):
+    """Tests must never write to the user's backend/scans.db."""
+    monkeypatch.setenv('SEO_PRISM_DB_PATH', str(tmp_path / 'default-scans.db'))
+
+
 @pytest.fixture
 def temp_db():
     """Create a temporary database for testing."""
