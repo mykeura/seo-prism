@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
 import asyncio
+import contextlib
+import threading
 from typing import Dict, List, Optional
 
 from core.crawler import Crawler
@@ -148,21 +150,36 @@ def _page_modules(db: Database) -> List:
     ]
 
 
+class _StageCancelled(Exception):
+    """Raised inside a worker when the scan was cancelled between stages."""
+
+
+def _raise_if_cancelled(cancel: threading.Event) -> None:
+    if cancel.is_set():
+        raise _StageCancelled()
+
+
 def _analyze_page_modules(db: Database, scan_id: int,
-                          crawled_pages: List[Dict]) -> List[Dict]:
+                          crawled_pages: List[Dict],
+                          cancel: threading.Event) -> List[Dict]:
     """Run the CPU-bound page modules off the event loop."""
     issues = []
     for module in _page_modules(db):
+        _raise_if_cancelled(cancel)
         issues.extend(module.analyze(scan_id, crawled_pages))
     return issues
 
 
 def _analyze_site(db: Database, scan_id: int, crawled_pages: List[Dict],
-                  url: str) -> tuple[List[Dict], Dict]:
+                  url: str, cancel: threading.Event
+                  ) -> tuple[List[Dict], Dict]:
     """Run the remaining sync modules plus resource accounting off-loop."""
     issues = []
+    _raise_if_cancelled(cancel)
     issues.extend(OrphanPagesModule(db).analyze(scan_id, crawled_pages, url))
+    _raise_if_cancelled(cancel)
     issues.extend(SpaDetectionModule(db).analyze(scan_id, crawled_pages, url))
+    _raise_if_cancelled(cancel)
 
     resource_analysis = ResourceAnalyzer().analyze_resources(crawled_pages)
 
@@ -171,6 +188,20 @@ def _analyze_site(db: Database, scan_id: int, crawled_pages: List[Dict],
         page.pop('_soup', None)
 
     return issues, resource_analysis
+
+
+async def _run_stage(cancel: threading.Event, func, *args):
+    future = asyncio.ensure_future(asyncio.to_thread(func, *args, cancel))
+    try:
+        return await asyncio.shield(future)
+    except asyncio.CancelledError:
+        cancel.set()
+        # The worker cannot be interrupted mid-module: wait for it to stop at
+        # the next stage boundary so the caller's delete_scan()/close() never
+        # races a thread still writing to the same connection.
+        with contextlib.suppress(Exception):
+            await future
+        raise
 
 
 async def run_scan_pipeline(db: Database, url: str, max_pages: int,
@@ -211,6 +242,7 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
     discard_error_page_content(crawled_pages)
 
     completed = False
+    cancel = threading.Event()
     try:
         db.store_crawled_pages(scan_id, crawled_pages)
 
@@ -218,15 +250,15 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
         # thread so the event loop can still answer /health (and other requests)
         # while a scan runs. The connection is only used sequentially: the loop
         # awaits each worker call before touching the database again.
-        issues = await asyncio.to_thread(
-            _analyze_page_modules, db, scan_id, crawled_pages)
+        issues = await _run_stage(
+            cancel, _analyze_page_modules, db, scan_id, crawled_pages)
 
         # Modules whose analyze() signature differs from the standard one.
         # StandardFiles performs network I/O, so it stays on the event loop.
         issues.extend(await StandardFilesModule(db, guard=guard).analyze(scan_id, url))
 
-        site_issues, resource_analysis = await asyncio.to_thread(
-            _analyze_site, db, scan_id, crawled_pages, url)
+        site_issues, resource_analysis = await _run_stage(
+            cancel, _analyze_site, db, scan_id, crawled_pages, url)
         issues.extend(site_issues)
 
         html_page_count = resource_analysis['html_pages']
