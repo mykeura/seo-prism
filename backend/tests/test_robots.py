@@ -124,14 +124,29 @@ class TestRobotsGate:
         assert f'{base}/private/secret.html' in _page_urls(results)
         assert crawler.robots_skipped_count == 0
 
-    def test_unreachable_robots_txt_allows_everything(self, site, tmp_path):
+    def test_server_error_robots_txt_disallows_everything(self, site, tmp_path):
+        # RFC 9309 section 2.3.1.4: a 5xx robots.txt answer means complete
+        # disallow, so nothing at all may be fetched.
         base, server = site
         server.robots_status = 500
 
         crawler, results = asyncio.run(_crawl(base))
 
+        assert _page_urls(results) == set()
+        # Only the queued base URL is recorded: the index was never
+        # fetched, so its links were never discovered.
+        assert crawler.robots_skipped_count == 1
+        assert crawler.robots_server_error_status == 500
+
+    def test_client_error_robots_txt_allows_everything(self, site, tmp_path):
+        base, server = site
+        server.robots_status = 404
+
+        crawler, results = asyncio.run(_crawl(base))
+
         assert f'{base}/private/secret.html' in _page_urls(results)
         assert crawler.robots_skipped_count == 0
+        assert crawler.robots_server_error_status is None
 
     def test_disallowed_base_url_crawls_nothing(self, site, tmp_path):
         base, server = site
@@ -283,3 +298,101 @@ class TestDelayFor:
         rules = RobotRules(None, _USER_AGENT, host_key('http://site.test/'))
         assert rules.delay_for('http://site.test/page') is None
         assert rules.can_fetch('http://site.test/page') is True
+
+
+class TestRobotsEncoding:
+    """A non-UTF-8 byte must never turn the rules into allow-all."""
+
+    def test_latin1_body_still_disallows(self, site, tmp_path):
+        base, server = site
+        (tmp_path / 'robots.txt').write_bytes(
+            b'# Caf\xe9\nUser-agent: *\nDisallow: /private\n')
+
+        crawler, results = asyncio.run(_crawl(base))
+
+        assert f'{base}/private/secret.html' not in _page_urls(results)
+        assert crawler.robots_skipped_urls == {f'{base}/private/secret.html'}
+
+    def test_undecodable_body_with_utf8_charset_still_disallows(self):
+        # aiohttp used to raise UnicodeDecodeError from response.text() and
+        # the except turned the whole file into allow-all.
+        import http.server
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == '/robots.txt':
+                    body = b'# Caf\xe9\nUser-agent: *\nDisallow: /private\n'
+                    self.send_response(200)
+                    self.send_header('Content-Type',
+                                     'text/plain; charset=utf-8')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f'http://127.0.0.1:{server.server_address[1]}'
+        try:
+            async def _load():
+                async with aiohttp.ClientSession() as session:
+                    return await RobotRules.load(
+                        session, f'{base}/robots.txt', _USER_AGENT,
+                        host_key(base))
+            rules = asyncio.run(_load())
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        assert not rules.can_fetch(f'{base}/private/x')
+        assert rules.server_error_status is None
+
+    def test_503_rules_disallow_all_and_expose_status(self):
+        import http.server
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(503)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f'http://127.0.0.1:{server.server_address[1]}'
+        try:
+            async def _load():
+                async with aiohttp.ClientSession() as session:
+                    return await RobotRules.load(
+                        session, f'{base}/robots.txt', _USER_AGENT,
+                        host_key(base))
+            rules = asyncio.run(_load())
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        assert not rules.can_fetch(f'{base}/anything')
+        assert rules.server_error_status == 503
+
+
+class TestServerErrorBlocksTheScan:
+    def test_pipeline_reports_503_robots_as_blocked(self, site, tmp_path):
+        from core.pipeline import ScanBlockedByRobots, run_scan_pipeline
+        from database import Database
+
+        base, server = site
+        server.robots_status = 503
+        db = Database(':memory:')
+        try:
+            with pytest.raises(ScanBlockedByRobots, match='HTTP 503'):
+                asyncio.run(
+                    run_scan_pipeline(db, base, max_pages=10,
+                                      ignore_robots=False))
+        finally:
+            db.close()

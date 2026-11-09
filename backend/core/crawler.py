@@ -95,6 +95,14 @@ class Crawler:
     def robots_skipped_count(self) -> int:
         """How many URLs robots.txt disallowed during the last crawl()."""
         return len(self.robots_skipped_urls)
+
+    @property
+    def robots_server_error_status(self) -> Optional[int]:
+        """5xx status of the target's robots.txt, when one was answered."""
+        if self._robots is None:
+            return None
+        rules = self._robots.cached_rules(self.base_url)
+        return rules.server_error_status if rules is not None else None
     
     async def __aenter__(self):
         """Async context manager entry."""

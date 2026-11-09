@@ -55,7 +55,9 @@ def _find_base_entry(crawled_pages: List[Dict], base_url: str) -> Optional[Dict]
 
 
 def ensure_target_was_crawled(crawled_pages: List[Dict], base_url: str,
-                              robots_skipped_urls) -> None:
+                              robots_skipped_urls,
+                              robots_server_error_status: Optional[int] = None
+                              ) -> None:
     """Raise when a scan did not obtain a valid HTML page for its target.
 
     A dead host, a timeout, a 4xx/5xx root or a non-HTML target used to be
@@ -66,6 +68,11 @@ def ensure_target_was_crawled(crawled_pages: List[Dict], base_url: str,
     base_normalized = normalize_url(base_url)
 
     if base_normalized in robots_skipped_urls:
+        if robots_server_error_status is not None:
+            raise ScanBlockedByRobots(
+                f"robots.txt for '{base_url}' answered HTTP "
+                f"{robots_server_error_status}; a server error is treated "
+                f"as a full disallow (RFC 9309)")
         raise ScanBlockedByRobots(
             f"robots.txt disallows the scan target '{base_url}'")
 
@@ -194,7 +201,8 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
     # Do this before creating the scan row: a dead or blocked target must not
     # leave a phantom F report in the history.
     ensure_target_was_crawled(
-        crawled_pages, url, crawler.robots_skipped_urls)
+        crawled_pages, url, crawler.robots_skipped_urls,
+        robots_server_error_status=crawler.robots_server_error_status)
 
     scan_id = db.create_scan(url)
 

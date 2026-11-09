@@ -133,3 +133,19 @@ class TestStandardFilesModule:
         issues, _ = _run_analyze(base_url)
         found = [i['url'] for i in issues if i['issue_type'] == 'robots_txt_found']
         assert found == [f'{base_url}/robots.txt']
+
+    def test_latin1_robots_sitemap_line_still_parsed(self, static_site):
+        """A non-UTF-8 byte in robots.txt must not lose the Sitemap: line."""
+        base_url, root = static_site
+        (root / 'robots.txt').write_bytes(
+            b'# Caf\xe9\nUser-agent: *\nAllow: /\n\nSitemap: '
+            + (base_url + '/mysitemap.xml').encode() + b'\n')
+        _write(root, 'mysitemap.xml',
+               '<?xml version="1.0"?><urlset '
+               'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
+
+        issues, _ = _run_analyze(base_url)
+        types = _types(issues)
+
+        assert 'sitemap_found' in types
+        assert 'missing_sitemap' not in types

@@ -7,6 +7,7 @@ from urllib.parse import urlparse, urljoin
 from bs4 import BeautifulSoup
 from core.crawler import _USER_AGENT
 from core.net_guard import NetworkGuard, build_connector
+from core.robots import _MAX_ROBOTS_BYTES, read_text_capped
 from database import Database
 
 # The module's requests used to go out with aiohttp's default UA, which
@@ -305,7 +306,8 @@ class StandardFilesModule:
         try:
             async with session.get(robots_url, headers=_HEADERS, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 if response.status == 200:
-                    content = await response.text()
+                    content = await read_text_capped(response,
+                                                     _MAX_ROBOTS_BYTES)
                     for line in content.split('\n'):
                         line = line.strip()
                         if line.lower().startswith('sitemap:'):
