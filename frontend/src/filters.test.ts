@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SECTIONS } from './sections'
 import { issue, scanResults } from './test/fixtures'
-import { getCanonicalIssues, getMissingCanonical, getStructuredDataIssues } from './filters'
+import { getCanonicalIssues, getMissingCanonical, getStructuredDataIssues, isInternalUrl } from './filters'
 
 // Issue types the backend can emit. When the backend sources are next to the
 // frontend (this repository) they are read from the Python modules, so a new
@@ -64,5 +64,28 @@ describe('regressions: types the backend emits that no section used to show', ()
     const issues = [issue('empty_canonical', 'medium'), issue('missing_canonical', 'low')]
     expect(getCanonicalIssues(issues)).toHaveLength(2)
     expect(getMissingCanonical(issues)).toHaveLength(2)
+  })
+})
+
+describe('isInternalUrl treats www and apex as the same site', () => {
+  it('matches apex base against www page and vice versa', () => {
+    expect(isInternalUrl('https://www.example.com/a', 'https://example.com')).toBe(true)
+    expect(isInternalUrl('https://example.com/a', 'https://www.example.com')).toBe(true)
+  })
+
+  it('is case-insensitive on the host', () => {
+    expect(isInternalUrl('https://WWW.Example.com/a', 'https://example.com')).toBe(true)
+  })
+
+  it('rejects other subdomains', () => {
+    expect(isInternalUrl('https://blog.example.com/a', 'https://example.com')).toBe(false)
+  })
+
+  it('rejects suffix lookalikes', () => {
+    expect(isInternalUrl('https://example.com.evil.com/a', 'https://example.com')).toBe(false)
+  })
+
+  it('returns false for invalid URLs', () => {
+    expect(isInternalUrl('not a url', 'https://example.com')).toBe(false)
   })
 })

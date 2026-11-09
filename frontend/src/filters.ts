@@ -7,7 +7,10 @@ export function isInternalUrl(url: string, baseUrl: string): boolean {
   try {
     const urlObj = new URL(url)
     const baseUrlObj = new URL(baseUrl)
-    return urlObj.hostname === baseUrlObj.hostname
+    // Same rule as the backend's _without_www: apex and www are one site.
+    const stripWww = (host: string) =>
+      host.toLowerCase().replace(/^www\./, '')
+    return stripWww(urlObj.hostname) === stripWww(baseUrlObj.hostname)
   } catch {
     return false
   }
