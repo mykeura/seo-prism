@@ -76,7 +76,6 @@ package-lock.json
 # Claude / Agent tooling (local-only)
 .claude/
 CLAUDE.md
-AGENTS.md
 
 # CodeGraph (local-only knowledge graph)
 .codegraph/
