@@ -15,6 +15,7 @@ import { getCanonicalIssues, getMissingCanonical, getStructuredDataIssues, isInt
 // is the fallback and a floor.
 const STATIC_BACKEND_TYPES = [
   'broken_link', 'broken_image', 'broken_script', 'broken_stylesheet', 'broken_resource',
+  'crawl_rate_limited', 'internal_redirect', 'blocked_by_robots', 'insecure_http_link',
   'missing_title', 'missing_description', 'duplicate_title', 'duplicate_description',
   'title_too_short', 'title_too_long', 'meta_description_too_short', 'meta_description_too_long',
   'missing_alt_text', 'short_alt_text',

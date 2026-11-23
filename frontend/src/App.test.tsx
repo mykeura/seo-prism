@@ -86,7 +86,7 @@ describe('landing view', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('See how search engines read your site')
     expect(screen.getByLabelText('Website URL')).toBeInTheDocument()
     const checks = within(screen.getByRole('list', { name: 'What gets checked' })).getAllByRole('listitem')
-    expect(checks).toHaveLength(12)
+    expect(checks).toHaveLength(13)
   })
 
   it('disables the scan button until a URL is typed', async () => {
@@ -147,6 +147,60 @@ describe('running a scan', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/requires an API key/)
     expect(screen.getByLabelText('API key')).toBeInTheDocument()
+  })
+
+  it('sends max_pages and a selected user agent only when set', async () => {
+    const fetchMock = mockApi({ results: mixedResults() })
+    render(<App />)
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Website URL'), 'example.com')
+    await user.type(screen.getByLabelText('Max pages'), '50')
+    await user.selectOptions(screen.getByLabelText('User agent'), 'googlebot')
+    await user.click(screen.getByRole('button', { name: 'Scan site' }))
+    await screen.findByRole('img', { name: /SEO grade/ })
+
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
+      url: 'https://example.com',
+      max_pages: 50,
+      user_agent: 'googlebot',
+    })
+  })
+
+  it('sends a custom user agent string verbatim', async () => {
+    const fetchMock = mockApi({ results: mixedResults() })
+    render(<App />)
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Website URL'), 'example.com')
+    await user.selectOptions(screen.getByLabelText('User agent'), 'custom')
+    await user.type(screen.getByPlaceholderText('Custom User-Agent string'), 'MyBot/1.0')
+    await user.click(screen.getByRole('button', { name: 'Scan site' }))
+    await screen.findByRole('img', { name: /SEO grade/ })
+
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
+      url: 'https://example.com',
+      user_agent: 'MyBot/1.0',
+    })
+  })
+
+  it('warns when the crawl was cut short by rate limiting', async () => {
+    mockApi({
+      results: scanResults([], {
+        crawl_status: {
+          complete: false,
+          stopped_reason: 'rate_limited',
+          rate_limited_hosts: ['https://example.com:443'],
+          unvisited_urls: 9,
+        },
+      }),
+    })
+    render(<App />)
+
+    await scan('example.com')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Crawl incomplete/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/9 URLs/)
   })
 
   it('uses http for local addresses', async () => {

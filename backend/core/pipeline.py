@@ -10,6 +10,7 @@ from core.crawler import Crawler
 from core.issues import count_actionable_issues
 from core.net_guard import NetworkGuard
 from core.url_utils import normalize_url
+from core.user_agents import resolve_user_agent
 from database import Database
 from modules.broken_links import BrokenLinksModule
 from modules.canonical_tags import CanonicalTagsModule
@@ -21,6 +22,7 @@ from modules.meta_robots import MetaRobotsModule
 from modules.meta_tags import MetaTagsModule
 from modules.orphan_pages import OrphanPagesModule
 from modules.resource_analyzer import ResourceAnalyzer
+from modules.response_codes import ResponseCodesModule
 from modules.seo_grade import SEOGradeCalculator
 from modules.spa_detection import SpaDetectionModule
 from modules.standard_files import StandardFilesModule
@@ -88,6 +90,10 @@ def ensure_target_was_crawled(crawled_pages: List[Dict], base_url: str,
         raise ScanTargetUnreachable(f"Could not reach '{base_url}': {detail}")
     if status == 408:
         raise ScanTargetUnreachable(f"Timed out while fetching '{base_url}'")
+    if entry.get('rate_limited'):
+        raise ScanTargetUnreachable(
+            f"Target '{base_url}': the site is rate-limiting the crawler "
+            f"(HTTP {status}); try again later or use a different user agent")
     if status >= 500:
         raise ScanTargetUnreachable(
             f"Target '{base_url}' returned HTTP {status}")
@@ -161,17 +167,27 @@ def _raise_if_cancelled(cancel: threading.Event) -> None:
 
 def _analyze_page_modules(db: Database, scan_id: int,
                           crawled_pages: List[Dict],
-                          cancel: threading.Event) -> List[Dict]:
+                          crawl_status: Optional[Dict],
+                          cancel: threading.Event
+                          ) -> List[Dict]:
     """Run the CPU-bound page modules off the event loop."""
     issues = []
     for module in _page_modules(db):
         _raise_if_cancelled(cancel)
-        issues.extend(module.analyze(scan_id, crawled_pages))
+        if isinstance(module, BrokenLinksModule):
+            # The crawl_rate_limited notice needs the crawl outcome:
+            # whether the circuit breaker stopped the crawl early and how
+            # many URLs were left unvisited.
+            issues.extend(module.analyze(
+                scan_id, crawled_pages, crawl_status=crawl_status))
+        else:
+            issues.extend(module.analyze(scan_id, crawled_pages))
     return issues
 
 
 def _analyze_site(db: Database, scan_id: int, crawled_pages: List[Dict],
-                  url: str, cancel: threading.Event
+                  url: str, robots_skipped_sources: Dict,
+                  cancel: threading.Event
                   ) -> tuple[List[Dict], Dict]:
     """Run the remaining sync modules plus resource accounting off-loop."""
     issues = []
@@ -179,6 +195,10 @@ def _analyze_site(db: Database, scan_id: int, crawled_pages: List[Dict],
     issues.extend(OrphanPagesModule(db).analyze(scan_id, crawled_pages, url))
     _raise_if_cancelled(cancel)
     issues.extend(SpaDetectionModule(db).analyze(scan_id, crawled_pages, url))
+    _raise_if_cancelled(cancel)
+    issues.extend(ResponseCodesModule(db).analyze(
+        scan_id, crawled_pages, url,
+        robots_skipped=robots_skipped_sources))
     _raise_if_cancelled(cancel)
 
     resource_analysis = ResourceAnalyzer().analyze_resources(crawled_pages)
@@ -204,9 +224,11 @@ async def _run_stage(cancel: threading.Event, func, *args):
         raise
 
 
-async def run_scan_pipeline(db: Database, url: str, max_pages: int,
+async def run_scan_pipeline(db: Database, url: str,
+                            max_pages: Optional[int],
                             ignore_robots: bool,
-                            guard: Optional[NetworkGuard] = None) -> Dict:
+                            guard: Optional[NetworkGuard] = None,
+                            user_agent: Optional[str] = None) -> Dict:
     """
     Run a full SEO scan: crawl, store results, run every analysis module
     and compute the SEO grade. Shared by the CLI and the HTTP API.
@@ -214,20 +236,38 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
     Args:
         db: Database instance (caller owns it and must close it)
         url: Target URL to scan
-        max_pages: Maximum pages to crawl
+        max_pages: Maximum pages to crawl, or None for no limit
         ignore_robots: Whether to ignore robots.txt
         guard: SSRF guard; defaults to the operator's environment setting
+        user_agent: --user-agent option value (profile name or custom
+            string); resolved here so the crawler, robots.txt fetches and
+            standard-file checks all identify identically
 
     Returns:
         Dict with 'scan_id', 'crawled_pages', 'issues', 'seo_grade',
-        'resource_analysis', 'html_page_count' and 'robots_skipped'
+        'resource_analysis', 'html_page_count', 'robots_skipped' and
+        'crawl_status'
     """
     if guard is None:
         guard = NetworkGuard.from_env()
+    resolved_ua = resolve_user_agent(user_agent)
 
-    async with Crawler(url, ignore_robots=ignore_robots, guard=guard) as crawler:
+    async with Crawler(url, ignore_robots=ignore_robots, guard=guard,
+                       user_agent=resolved_ua) as crawler:
         crawled_pages = await crawler.crawl(max_pages=max_pages)
     robots_skipped = crawler.robots_skipped_count
+
+    # Whether the crawl covered the whole site: a tripped host means the
+    # remaining URLs were never fetched and the report is partial.
+    crawl_status = {
+        'complete': not crawler.rate_limit_tripped_hosts,
+        'stopped_reason': ('rate_limited'
+                           if crawler.rate_limit_tripped_hosts else None),
+        'rate_limited_hosts': sorted(
+            f'{scheme}://{host}:{port}'
+            for scheme, host, port in crawler.rate_limit_tripped_hosts),
+        'unvisited_urls': len(crawler.unvisited_due_to_rate_limit),
+    }
 
     # Do this before creating the scan row: a dead or blocked target must not
     # leave a phantom F report in the history.
@@ -245,20 +285,25 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
     cancel = threading.Event()
     try:
         db.store_crawled_pages(scan_id, crawled_pages)
+        db.store_crawl_status(scan_id, crawl_status)
 
         # Parsing and analysing every page is CPU-bound: keep it on a worker
         # thread so the event loop can still answer /health (and other requests)
         # while a scan runs. The connection is only used sequentially: the loop
         # awaits each worker call before touching the database again.
         issues = await _run_stage(
-            cancel, _analyze_page_modules, db, scan_id, crawled_pages)
+            cancel, _analyze_page_modules, db, scan_id, crawled_pages,
+            crawl_status)
 
         # Modules whose analyze() signature differs from the standard one.
         # StandardFiles performs network I/O, so it stays on the event loop.
-        issues.extend(await StandardFilesModule(db, guard=guard).analyze(scan_id, url))
+        issues.extend(await StandardFilesModule(
+            db, guard=guard, user_agent=resolved_ua.header).analyze(
+                scan_id, url))
 
         site_issues, resource_analysis = await _run_stage(
-            cancel, _analyze_site, db, scan_id, crawled_pages, url)
+            cancel, _analyze_site, db, scan_id, crawled_pages, url,
+            crawler.robots_skipped_sources)
         issues.extend(site_issues)
 
         html_page_count = resource_analysis['html_pages']
@@ -287,4 +332,5 @@ async def run_scan_pipeline(db: Database, url: str, max_pages: int,
         'resource_analysis': resource_analysis,
         'html_page_count': html_page_count,
         'robots_skipped': robots_skipped,
+        'crawl_status': crawl_status,
     }

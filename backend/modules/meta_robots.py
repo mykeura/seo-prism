@@ -7,6 +7,35 @@ from core.soup import soup_for
 from database import Database
 
 
+def collect_robots_directives(soup) -> List[str]:
+    """Flattened, deduped directives across every robots meta tag.
+
+    Covers <meta name="robots|googlebot|bingbot">; Google's 'none' expands
+    to exactly noindex + nofollow. Shared by the meta-robots module and the
+    indexability check so 'noindex' means the same thing in both.
+    """
+    meta_robots = soup.find_all('meta', attrs={
+        'name': lambda x: isinstance(x, str)
+        and x.strip().lower() in ('robots', 'googlebot', 'bingbot')
+    })
+
+    directives = []
+    seen = set()
+    for meta in meta_robots:
+        content = meta.get('content', '').strip().lower()
+
+        if not content:
+            continue
+
+        for directive in (d for d in re.split(r'[\s,]+', content) if d):
+            expanded = ('noindex', 'nofollow') if directive == 'none' else (directive,)
+            for item in expanded:
+                if item not in seen:
+                    seen.add(item)
+                    directives.append(item)
+    return directives
+
+
 class MetaRobotsModule:
     """Module to analyze meta robots directives and detect issues"""
     
@@ -39,30 +68,9 @@ class MetaRobotsModule:
             url = page['url']
             soup = soup_for(page)
             
-            meta_robots = soup.find_all('meta', attrs={
-                'name': lambda x: isinstance(x, str)
-                and x.strip().lower() in ('robots', 'googlebot', 'bingbot')
-            })
-            
-            if not meta_robots:
+            directives = collect_robots_directives(soup)
+            if not directives:
                 continue
-            
-            # Flatten and dedupe directives across every robots meta tag;
-            # Google's 'none' is exactly noindex + nofollow.
-            directives = []
-            seen = set()
-            for meta in meta_robots:
-                content = meta.get('content', '').strip().lower()
-
-                if not content:
-                    continue
-
-                for directive in (d for d in re.split(r'[\s,]+', content) if d):
-                    expanded = ('noindex', 'nofollow') if directive == 'none' else (directive,)
-                    for item in expanded:
-                        if item not in seen:
-                            seen.add(item)
-                            directives.append(item)
 
             for directive in directives:
                 if directive == 'noindex':

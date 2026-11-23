@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEO-Prism-Commercial
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
-from typing import List, Dict, Set
+from typing import List, Dict, Optional, Set
 from urllib.parse import urlparse
+from core.robots import host_key
 from core.url_utils import normalize_url
 from database import Database
 
@@ -59,7 +60,8 @@ class BrokenLinksModule:
         Returns:
             True if URL should be ignored, False otherwise
         """
-        if url.startswith(('mailto:', 'tel:', 'callto:', 'javascript:', 'data:')):
+        if url.startswith(('mailto:', 'tel:', 'sms:', 'callto:',
+                           'javascript:', 'data:')):
             return True
         
         try:
@@ -79,21 +81,37 @@ class BrokenLinksModule:
             pass
         
         return False
-    
-    def analyze(self, scan_id: int, crawled_pages: List[Dict]) -> List[Dict]:
+
+    @staticmethod
+    def _on_tripped_host(normalized_url: str, tripped_hosts: Set[tuple]) -> bool:
+        # resource URLs may reach the status map un-normalized when
+        # normalize_url rejected them; a malformed host part must not
+        # abort the analysis.
+        try:
+            return host_key(normalized_url) in tripped_hosts
+        except (ValueError, AttributeError):
+            return False
+
+    def analyze(self, scan_id: int, crawled_pages: List[Dict],
+                crawl_status: Optional[Dict] = None) -> List[Dict]:
         """
         Analyze crawled pages for broken links and resources only.
-        
+
         Args:
             scan_id: Scan ID
             crawled_pages: List of crawled page results
-        
+            crawl_status: pipeline crawl summary; when the rate-limit
+                circuit breaker stopped the crawl early the
+                crawl_rate_limited notice says so and counts the URLs that
+                were never fetched.
+
         Returns:
             List of broken link issues
         """
         issues = []
-        
+
         url_status_map = {}
+        unverifiable_urls: Set[str] = set()
         for page in crawled_pages:
             url_status_map[page['url']] = page['status']
             # Links point at the requested URL; when it redirected, the
@@ -109,7 +127,28 @@ class BrokenLinksModule:
             final_url = page.get('final_url')
             if final_url:
                 url_status_map[final_url] = page.get('final_status', page['status'])
+
+            # A 429 after the crawler's retries is not a broken link: the
+            # URL could not be verified. (A 503 that survived retries is a
+            # real server error and stays reported as broken.) Marking by
+            # final status also catches redirects whose last hop was 429.
+            if 429 in (page['status'], page.get('final_status')):
+                unverifiable_urls.add(page['url'])
+                if requested_url:
+                    unverifiable_urls.add(requested_url)
+                if final_url:
+                    unverifiable_urls.add(final_url)
         
+        # Hosts that tripped the rate-limit circuit breaker: once a host
+        # escalates from HTTP 429 to dropping connections, its status-0
+        # results during the same scan are part of the block, not proof
+        # the URL is broken — treat them as unverifiable like the 429s.
+        tripped_hosts: Set[tuple] = set()
+        for entry in (crawl_status or {}).get('rate_limited_hosts') or []:
+            parsed = urlparse(entry)
+            tripped_hosts.add(
+                (parsed.scheme, (parsed.hostname or '').lower(), parsed.port))
+
         all_resources = []
         for page in crawled_pages:
             page_url = page['url']
@@ -126,6 +165,7 @@ class BrokenLinksModule:
         # URLs are not, so normalize before the status-map lookup (and for
         # dedup); the original URL is kept for reporting.
         checked_resources: Set[str] = set()
+        rate_limited_count = 0
         for resource in all_resources:
             resource_url = resource['url']
             try:
@@ -155,6 +195,17 @@ class BrokenLinksModule:
             
             if normalized_url in url_status_map:
                 resource_status = url_status_map[normalized_url]
+
+                if (normalized_url in unverifiable_urls
+                        or resource_status == 429
+                        or (resource_status == 0 and tripped_hosts
+                            and self._on_tripped_host(
+                                normalized_url, tripped_hosts))):
+                    # The site rate-limited the verification (HTTP 429 or a
+                    # tripped host's connection drop): unverifiable, not
+                    # broken. Counted once for the site-level notice below.
+                    rate_limited_count += 1
+                    continue
 
                 if resource_status == 0:
                     # Connection-level failure (dead domain, refused or
@@ -186,6 +237,37 @@ class BrokenLinksModule:
                     description=description,
                     severity=severity
                 )
+
+        if rate_limited_count and crawled_pages:
+            # One site-level notice instead of a per-URL issue: the host
+            # throttled the crawl, so these URLs are unverified, not broken.
+            scan_root = (crawled_pages[0].get('requested_url')
+                         or crawled_pages[0]['url'])
+            description = (
+                f'{rate_limited_count} URL(s) could not be verified: the '
+                f'site rate-limited the crawl with HTTP 429 responses')
+            if crawl_status and not crawl_status.get('complete', True):
+                unvisited = crawl_status.get('unvisited_urls', 0)
+                description += (
+                    f'; the crawl stopped early, leaving {unvisited} '
+                    f'URL(s) unvisited. Try again later or use a different '
+                    f'user agent (--user-agent)')
+            issue = {
+                'issue_type': 'crawl_rate_limited',
+                'url': scan_root,
+                'source_page': None,
+                'description': description,
+                'severity': 'info'
+            }
+            issues.append(issue)
+            self.db.add_issue(
+                scan_id=scan_id,
+                issue_type='crawl_rate_limited',
+                url=scan_root,
+                source_page=None,
+                description=description,
+                severity='info'
+            )
         return issues
     
     def _get_issue_type(self, resource_type: str) -> str:

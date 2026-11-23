@@ -13,6 +13,9 @@ export const en = {
     footer: (version: string) => `SEO Prism v${version}`,
     backendUnreachable: (url: string) =>
       `Can't reach the SEO Prism API at ${url}. Check that the backend is running.`,
+    crawlIncomplete: (unvisited: number, hosts: string) =>
+      `Crawl incomplete: ${hosts || 'a host'} kept rate-limiting the crawler (HTTP 429) and was cut off; ` +
+      `${unvisited} URL${unvisited !== 1 ? 's' : ''} were left unvisited, so these results are partial.`,
   },
   apiKey: {
     button: 'API key',
@@ -40,6 +43,14 @@ export const en = {
     inputLabel: 'Website URL',
     scanningHint: 'Crawling pages and running every check. Large sites can take a minute.',
     errorPrefix: 'Error',
+    maxPagesLabel: 'Max pages',
+    maxPagesPlaceholder: 'No limit',
+    userAgentLabel: 'User agent',
+    userAgentSeoPrism: 'SEO Prism (default)',
+    userAgentGooglebot: 'Googlebot',
+    userAgentChrome: 'Chrome',
+    userAgentCustom: 'Custom…',
+    customUserAgentPlaceholder: 'Custom User-Agent string',
   },
   summary: {
     title: 'Scan Summary',
@@ -106,6 +117,13 @@ export const en = {
         internal: 'No internal broken links found',
         external: 'No external broken links found',
       },
+    },
+    responseCodes: {
+      title: 'Response Codes',
+      description: (n: number) => `${n} crawl finding${n !== 1 ? 's' : ''} detected`,
+      emptyTitle: 'No Crawl Issues Found!',
+      emptyBody: 'All internal URLs returned a final response; nothing was redirected, blocked or insecure.',
+      showMoreLabel: 'crawl findings',
     },
     metaTags: {
       title: 'Meta Tags Issues',
@@ -218,6 +236,10 @@ export const en = {
     broken_script: 'Broken Script',
     broken_stylesheet: 'Broken Stylesheet',
     broken_resource: 'Broken Resource',
+    crawl_rate_limited: 'Crawl Rate-Limited (HTTP 429)',
+    internal_redirect: 'Internal Redirect',
+    blocked_by_robots: 'Blocked by robots.txt',
+    insecure_http_link: 'Insecure HTTP Link',
     missing_title: 'Missing Title',
     missing_description: 'Missing Description',
     title_too_short: 'Title Too Short',

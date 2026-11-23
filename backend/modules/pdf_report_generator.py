@@ -531,6 +531,15 @@ class SEOReportPDFGenerator:
         ]))
         flow.append(metrics)
 
+        # A rate-limited crawl left URLs unvisited: the numbers below
+        # describe a partial site, and the report must say so.
+        crawl_status = scan.get('crawl_status') or {}
+        if crawl_status.get('complete') is False:
+            note = get_translation(lang, 'crawl_incomplete_note').format(
+                unvisited=crawl_status.get('unvisited_urls', 0))
+            flow.append(Paragraph(self._pdf_text(note), self.styles['critical']))
+            flow.append(Spacer(1, 0.2 * cm))
+
         high_issues = [i for i in issues if i.get('severity') == 'high'][:5]
         if high_issues:
             flow.append(Paragraph(get_translation(lang, 'top_priority_issues'),

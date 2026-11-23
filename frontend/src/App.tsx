@@ -3,7 +3,7 @@
 
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons'
+import { faCircleCheck, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { Card, CardContent } from './components/ui/card'
 import { AppHeader } from './components/AppHeader'
 import { ExportCsvButton } from './components/ExportCsvButton'
@@ -26,6 +26,9 @@ function App() {
   const t = useT()
 
   const [results, setResults] = useState<ScanResults | null>(null)
+  const [maxPages, setMaxPages] = useState('')
+  const [userAgent, setUserAgent] = useState('seo-prism')
+  const [customUserAgent, setCustomUserAgent] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -62,10 +65,21 @@ function App() {
     setSelectedSection(null)
 
     try {
+      // Optional controls are only sent when the user actually set them:
+      // absent keys keep the backend defaults (no page cap, SEO-Prism UA).
+      const body: Record<string, unknown> = { url: target }
+      const maxPagesValue = Number.parseInt(maxPages, 10)
+      if (maxPages.trim() && maxPagesValue >= 1) body.max_pages = maxPagesValue
+      if (userAgent === 'custom') {
+        if (customUserAgent.trim()) body.user_agent = customUserAgent.trim()
+      } else if (userAgent !== 'seo-prism') {
+        body.user_agent = userAgent
+      }
+
       const scanResponse = await apiFetch(`${API_BASE_URL}/scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: target }),
+        body: JSON.stringify(body),
       })
 
       if (!scanResponse.ok) {
@@ -161,6 +175,12 @@ function App() {
       message={message}
       error={error}
       variant={variant}
+      maxPages={maxPages}
+      onMaxPagesChange={setMaxPages}
+      userAgent={userAgent}
+      onUserAgentChange={setUserAgent}
+      customUserAgent={customUserAgent}
+      onCustomUserAgentChange={setCustomUserAgent}
     />
   )
 
@@ -186,6 +206,21 @@ function App() {
         {results ? (
           <main className="space-y-6 pt-2">
             {scanForm('compact')}
+
+            {results.scan.crawl_status && results.scan.crawl_status.complete === false && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-xl border border-warning-400/30 bg-warning-500/10 px-4 py-3 text-sm text-warning-200"
+              >
+                <FontAwesomeIcon icon={faTriangleExclamation} className="mt-0.5 shrink-0 text-warning-300" aria-hidden="true" />
+                <span>
+                  {t.app.crawlIncomplete(
+                    results.scan.crawl_status.unvisited_urls,
+                    (results.scan.crawl_status.rate_limited_hosts || []).join(', '),
+                  )}
+                </span>
+              </div>
+            )}
 
             <ScanOverview results={results} seoGrade={seoGrade} />
 

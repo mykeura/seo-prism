@@ -15,6 +15,9 @@ export const es: Translations = {
     footer: (version: string) => `SEO Prism v${version}`,
     backendUnreachable: (url: string) =>
       `No se puede conectar con la API de SEO Prism en ${url}. Comprueba que el backend esté en ejecución.`,
+    crawlIncomplete: (unvisited: number, hosts: string) =>
+      `Rastreo incompleto: ${hosts || 'un host'} siguió limitando el crawler (HTTP 429) y fue descartado; ` +
+      `${unvisited} URL${unvisited !== 1 ? 's' : ''} quedaron sin visitar, por lo que estos resultados son parciales.`,
   },
   apiKey: {
     button: 'API key',
@@ -42,6 +45,14 @@ export const es: Translations = {
     inputLabel: 'URL del sitio web',
     scanningHint: 'Rastreando páginas y ejecutando todas las comprobaciones. Los sitios grandes pueden tardar un minuto.',
     errorPrefix: 'Error',
+    maxPagesLabel: 'Máx. páginas',
+    maxPagesPlaceholder: 'Sin límite',
+    userAgentLabel: 'User agent',
+    userAgentSeoPrism: 'SEO Prism (predeterminado)',
+    userAgentGooglebot: 'Googlebot',
+    userAgentChrome: 'Chrome',
+    userAgentCustom: 'Personalizado…',
+    customUserAgentPlaceholder: 'User-Agent personalizado',
   },
   summary: {
     title: 'Resumen del análisis',
@@ -108,6 +119,13 @@ export const es: Translations = {
         internal: 'No se encontraron enlaces internos rotos',
         external: 'No se encontraron enlaces externos rotos',
       },
+    },
+    responseCodes: {
+      title: 'Códigos de respuesta',
+      description: (n: number) => `${n} hallazgo${n !== 1 ? 's' : ''} de rastreo detectado${n !== 1 ? 's' : ''}`,
+      emptyTitle: '¡No se encontraron problemas de rastreo!',
+      emptyBody: 'Todas las URLs internas devolvieron una respuesta final; nada fue redirigido, bloqueado o inseguro.',
+      showMoreLabel: 'hallazgos de rastreo',
     },
     metaTags: {
       title: 'Problemas de metaetiquetas',
@@ -220,6 +238,10 @@ export const es: Translations = {
     broken_script: 'Script roto',
     broken_stylesheet: 'Hoja de estilos rota',
     broken_resource: 'Recurso roto',
+    crawl_rate_limited: 'Rastreo limitado (HTTP 429)',
+    internal_redirect: 'Redirección interna',
+    blocked_by_robots: 'Bloqueado por robots.txt',
+    insecure_http_link: 'Enlace HTTP inseguro',
     missing_title: 'Título faltante',
     missing_description: 'Descripción faltante',
     title_too_short: 'Título demasiado corto',

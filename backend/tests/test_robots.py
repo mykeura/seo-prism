@@ -17,7 +17,6 @@ import time
 
 import aiohttp
 import pytest
-from urllib.robotparser import RobotFileParser
 
 from core.crawler import Crawler, _USER_AGENT
 from core.robots import RobotRules, RobotsCache, host_key
@@ -258,10 +257,120 @@ class TestRulesAreCachedPerHost:
 
 
 def _rules(text, base='http://site.test/'):
-    parser = RobotFileParser()
-    parser.parse(text.splitlines())
-    agents = RobotRules._governing_agents(text, _USER_AGENT)
-    return RobotRules(parser, _USER_AGENT, host_key(base), agents)
+    return RobotRules.from_text(text, 'SEO-Prism', host_key(base))
+
+
+class TestRfc9309Matching:
+    """The in-house matcher: wildcards, '$', longest match, Allow ties.
+
+    urllib.robotparser was first-match and understood no wildcards, so a
+    Shopify robots.txt of 'Allow: /' plus long faceted-search Disallows
+    let every disallowed URL through.
+    """
+
+    def test_shopify_allow_all_then_faceted_disallow(self):
+        rules = _rules(
+            'User-agent: *\n'
+            'Allow: /\n'
+            'Disallow: /collections/*sort_by*\n'
+            'Disallow: /collections/*filter*&*filter*\n')
+
+        assert not rules.can_fetch(
+            'http://site.test/collections/sale?sort_by=price-descending')
+        assert not rules.can_fetch(
+            'http://site.test/collections/sale'
+            '?filter.v.price.lte=150&filter.p.m.color=red')
+        # Plain collection pages stay allowed via 'Allow: /'.
+        assert rules.can_fetch('http://site.test/collections/sale')
+
+    def test_dollar_anchor_only_matches_exact_path(self):
+        rules = _rules('User-agent: *\nDisallow: /page$\n')
+
+        assert not rules.can_fetch('http://site.test/page')
+        assert rules.can_fetch('http://site.test/pages')
+        assert rules.can_fetch('http://site.test/page?x=1')
+
+    def test_tie_break_allow_wins(self):
+        rules = _rules('User-agent: *\nDisallow: /ab\nAllow: /ab\n')
+
+        assert rules.can_fetch('http://site.test/ab')
+
+    def test_longest_match_wins(self):
+        rules = _rules('User-agent: *\nDisallow: /\nAllow: /collections/\n')
+
+        assert rules.can_fetch('http://site.test/collections/x')
+        assert not rules.can_fetch('http://site.test/other')
+
+    def test_star_matches_any_sequence(self):
+        rules = _rules('User-agent: *\nDisallow: /*.pdf$\n')
+
+        assert not rules.can_fetch('http://site.test/a/b/file.pdf')
+        assert rules.can_fetch('http://site.test/a/b/file.pdfx')
+
+    def test_percent_encoding_is_normalized_on_both_sides(self):
+        rules = _rules('User-agent: *\nDisallow: /caf%C3%A9\n')
+
+        assert not rules.can_fetch('http://site.test/caf%C3%A9')
+        assert not rules.can_fetch('http://site.test/caf%c3%a9')
+        assert rules.can_fetch('http://site.test/cafes')
+
+    def test_robots_txt_itself_is_always_allowed(self):
+        rules = _rules('User-agent: *\nDisallow: /\n')
+
+        assert rules.can_fetch('http://site.test/robots.txt')
+
+    def test_multiple_groups_for_same_agent_merge(self):
+        rules = _rules(
+            'User-agent: *\nDisallow: /a\n\n'
+            'User-agent: *\nDisallow: /b\n')
+
+        assert not rules.can_fetch('http://site.test/a')
+        assert not rules.can_fetch('http://site.test/b')
+
+    def test_consecutive_user_agents_share_one_group(self):
+        rules = _rules(
+            'User-agent: SEO-Prism\n'
+            'User-agent: OtherBot\n'
+            'Disallow: /private\n')
+
+        assert not rules.can_fetch('http://site.test/private/x')
+
+    def test_prefix_tokens_do_not_govern(self):
+        # RFC 9309 compares product tokens for equality: 'S', 'SEO' or
+        # 'prism' are not 'SEO-Prism' groups and must not govern.
+        rules = _rules(
+            'User-agent: S\nDisallow: /\n\n'
+            'User-agent: SEO\nDisallow: /\n\n'
+            'User-agent: prism\nDisallow: /\n\n'
+            'User-agent: *\nAllow: /\n')
+
+        assert rules.can_fetch('http://site.test/anything')
+
+    def test_empty_user_agent_line_never_matches(self):
+        rules = _rules(
+            'User-agent:\nDisallow: /\n\n'
+            'User-agent: *\nAllow: /\n')
+
+        assert rules.can_fetch('http://site.test/anything')
+
+    def test_versioned_product_token_still_matches(self):
+        # 'SEO-Prism/2.0' shares our product token before the '/'.
+        rules = _rules(
+            'User-agent: seo-prism/2.0\nDisallow: /private\n\n'
+            'User-agent: *\nAllow: /\n')
+
+        assert not rules.can_fetch('http://site.test/private/x')
+        assert rules.can_fetch('http://site.test/other')
+
+    def test_no_product_token_uses_only_star_group(self):
+        # A browser UA has no robots token: '*'-only selection.
+        rules = RobotRules.from_text(
+            'User-agent: SEO-Prism\nDisallow: /\n\n'
+            'User-agent: *\nDisallow: /private\n',
+            None, host_key('http://site.test/'))
+
+        assert not rules.can_fetch('http://site.test/private/x')
+        assert rules.can_fetch('http://site.test/other')
 
 
 class TestDelayFor:
@@ -295,7 +404,7 @@ class TestDelayFor:
         assert rules.delay_for('http://site.test/page') == 3.0
 
     def test_allow_all_rules_never_pace(self):
-        rules = RobotRules(None, _USER_AGENT, host_key('http://site.test/'))
+        rules = RobotRules(None, 'SEO-Prism', host_key('http://site.test/'))
         assert rules.delay_for('http://site.test/page') is None
         assert rules.can_fetch('http://site.test/page') is True
 
@@ -343,7 +452,7 @@ class TestRobotsEncoding:
                 async with aiohttp.ClientSession() as session:
                     return await RobotRules.load(
                         session, f'{base}/robots.txt', _USER_AGENT,
-                        host_key(base))
+                        'SEO-Prism', host_key(base))
             rules = asyncio.run(_load())
         finally:
             server.shutdown()
@@ -371,7 +480,7 @@ class TestRobotsEncoding:
                 async with aiohttp.ClientSession() as session:
                     return await RobotRules.load(
                         session, f'{base}/robots.txt', _USER_AGENT,
-                        host_key(base))
+                        'SEO-Prism', host_key(base))
             rules = asyncio.run(_load())
         finally:
             server.shutdown()

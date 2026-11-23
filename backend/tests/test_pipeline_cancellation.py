@@ -28,6 +28,9 @@ class _FakeCrawler:
     robots_skipped_count = 0
     robots_skipped_urls = set()
     robots_server_error_status = None
+    robots_skipped_sources = {}
+    rate_limit_tripped_hosts = set()
+    unvisited_due_to_rate_limit = set()
 
     def __init__(self, *args, **kwargs):
         pass

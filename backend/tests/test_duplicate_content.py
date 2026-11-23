@@ -17,15 +17,15 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 2</body></html>'
             },
             {
-                'url': 'https://example.com/page3',
+                'url': 'https://example.com/page3', 'status': 200,
                 'html': '<html><head><title>Different Title</title></head><body>Content 3</body></html>'
             }
         ]
@@ -44,11 +44,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Title 1</title><meta name="description" content="Same Description"></meta></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Title 2</title><meta name="description" content="Same Description"></meta></head><body>Content 2</body></html>'
             }
         ]
@@ -64,11 +64,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Title 1</title><meta name="description" content="Description 1"></meta></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Title 2</title><meta name="description" content="Description 2"></meta></head><body>Content 2</body></html>'
             }
         ]
@@ -83,11 +83,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head></head><body>Content 2</body></html>'
             }
         ]
@@ -103,11 +103,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Title 1</title></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Title 2</title></head><body>Content 2</body></html>'
             }
         ]
@@ -123,15 +123,15 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 2</body></html>'
             },
             {
-                'url': 'https://example.com/page3',
+                'url': 'https://example.com/page3', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 3</body></html>'
             }
         ]
@@ -148,11 +148,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Title 1</title><meta name="Description" content="Same Description"></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Title 2</title><meta name="DESCRIPTION" content="Same Description"></head><body>Content 2</body></html>'
             }
         ]
@@ -168,11 +168,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>same title</title></head><body>Content 2</body></html>'
             }
         ]
@@ -186,9 +186,9 @@ class TestDuplicateContentModule:
         """Repeated internal whitespace must not hide a duplicate title."""
         module = DuplicateContentModule(temp_db)
         pages = [
-            {'url': 'https://example.com/page1',
+            {'url': 'https://example.com/page1', 'status': 200,
              'html': '<html><head><title>My Page</title></head><body>A</body></html>'},
-            {'url': 'https://example.com/page2',
+            {'url': 'https://example.com/page2', 'status': 200,
              'html': '<html><head><title>My  Page</title></head><body>B</body></html>'},
         ]
         issues = module.analyze(sample_scan_id, pages)
@@ -200,11 +200,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>  Same Title  </title></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 2</body></html>'
             }
         ]
@@ -219,7 +219,7 @@ class TestDuplicateContentModule:
         module = DuplicateContentModule(temp_db)
         
         pages = [
-            {'url': 'https://example.com/page1', 'html': None},
+            {'url': 'https://example.com/page1', 'status': 200, 'html': None},
             {'url': 'https://example.com/page2'}
         ]
         
@@ -233,11 +233,11 @@ class TestDuplicateContentModule:
         
         pages = [
             {
-                'url': 'https://example.com/page1',
+                'url': 'https://example.com/page1', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 1</body></html>'
             },
             {
-                'url': 'https://example.com/page2',
+                'url': 'https://example.com/page2', 'status': 200,
                 'html': '<html><head><title>Same Title</title></head><body>Content 2</body></html>'
             }
         ]
@@ -245,3 +245,81 @@ class TestDuplicateContentModule:
         issues = module.analyze(sample_scan_id, pages)
         
         assert all(issue['severity'] == 'medium' for issue in issues)
+    def test_canonicalised_page_is_not_a_duplicate(self, temp_db, sample_scan_id):
+        """A page canonicalising to the other copy must not report a dup."""
+        module = DuplicateContentModule(temp_db)
+
+        pages = [
+            {
+                'url': 'https://example.com/page1', 'status': 200,
+                'html': ('<html><head><title>Same Title</title>'
+                         '<link rel="canonical" href="/page1"></head></html>')
+            },
+            {
+                'url': 'https://example.com/page2', 'status': 200,
+                'html': ('<html><head><title>Same Title</title>'
+                         '<link rel="canonical" href="https://example.com/page1">'
+                         '</head></html>')
+            },
+        ]
+
+        issues = module.analyze(sample_scan_id, pages)
+
+        assert [i for i in issues if i['issue_type'] == 'duplicate_title'] == []
+
+    def test_noindex_page_is_not_a_duplicate(self, temp_db, sample_scan_id):
+        module = DuplicateContentModule(temp_db)
+
+        pages = [
+            {
+                'url': 'https://example.com/page1', 'status': 200,
+                'html': '<html><head><title>Same Title</title></head></html>'
+            },
+            {
+                'url': 'https://example.com/page2', 'status': 200,
+                'html': ('<html><head><title>Same Title</title>'
+                         '<meta name="robots" content="noindex"></head></html>')
+            },
+        ]
+
+        issues = module.analyze(sample_scan_id, pages)
+
+        assert [i for i in issues if i['issue_type'] == 'duplicate_title'] == []
+
+    def test_x_robots_tag_noindex_page_is_not_a_duplicate(
+            self, temp_db, sample_scan_id):
+        module = DuplicateContentModule(temp_db)
+
+        pages = [
+            {
+                'url': 'https://example.com/page1', 'status': 200,
+                'html': '<html><head><title>Same Title</title></head></html>'
+            },
+            {
+                'url': 'https://example.com/page2', 'status': 200,
+                'headers': {'x-robots-tag': 'noindex'},
+                'html': '<html><head><title>Same Title</title></head></html>'
+            },
+        ]
+
+        issues = module.analyze(sample_scan_id, pages)
+
+        assert [i for i in issues if i['issue_type'] == 'duplicate_title'] == []
+
+    def test_error_page_is_not_a_duplicate(self, temp_db, sample_scan_id):
+        module = DuplicateContentModule(temp_db)
+
+        pages = [
+            {
+                'url': 'https://example.com/page1', 'status': 200,
+                'html': '<html><head><title>Same Title</title></head></html>'
+            },
+            {
+                'url': 'https://example.com/page2', 'status': 404,
+                'html': '<html><head><title>Same Title</title></head></html>'
+            },
+        ]
+
+        issues = module.analyze(sample_scan_id, pages)
+
+        assert [i for i in issues if i['issue_type'] == 'duplicate_title'] == []

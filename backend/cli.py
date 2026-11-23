@@ -8,6 +8,7 @@ from core.issues import count_actionable_issues
 from core.net_guard import NetworkGuard
 from core.pipeline import run_scan_pipeline
 from core.url_utils import is_local, validate_url
+from core.user_agents import resolve_user_agent
 from database import Database
 from modules.report_generator import SEOReportGenerator
 from modules.pdf_report_generator import SEOReportPDFGenerator
@@ -15,8 +16,10 @@ from modules.pdf_report_generator import SEOReportPDFGenerator
 
 @click.command()
 @click.option('--url', required=True, help='Target URL to scan')
-@click.option('--max-pages', default=100, type=click.IntRange(min=1),
-              help='Maximum number of pages to crawl (default: 100; no hard cap, any larger value is honored)')
+@click.option('--max-pages', default=None, type=click.IntRange(min=1),
+              help='Maximum number of pages to crawl (default: no limit — the whole site is crawled; no hard cap on larger values)')
+@click.option('--user-agent', 'user_agent', default=None,
+              help='User-Agent the crawl identifies as: a profile (seo-prism [default], googlebot, chrome) or a custom UA string')
 @click.option('--ignore-robots', 'ignore_robots_flag', is_flag=True,
               help='Ignore robots.txt even for remote URLs (local URLs are always scanned without robots.txt)')
 @click.option('--json', 'as_json', is_flag=True, help='Print complete scan results as JSON to stdout (progress messages go to stderr)')
@@ -30,7 +33,8 @@ from modules.pdf_report_generator import SEOReportPDFGenerator
               help="Brand accent color as hex (e.g. '#9333EA'); malformed values fall back to the default palette")
 @click.option('--brand-logo', default=None,
               help='Path to a logo image embedded on the report cover (ignored when the file does not exist)')
-def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
+def scan(url: str, max_pages: "int | None", user_agent: "str | None",
+         ignore_robots_flag: bool, as_json: bool,
          generate_report: bool, report_format: str, lang: str, output: str,
          brand_name: str, brand_color: str, brand_logo: str):
     """
@@ -92,6 +96,11 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
     if not validate_url(url):
         fail(f"Invalid URL: {url}")
 
+    try:
+        resolve_user_agent(user_agent)
+    except ValueError as e:
+        fail(f"Invalid --user-agent: {e}")
+
     is_local_url = is_local(url)
     ignore_robots = is_local_url or ignore_robots_flag
 
@@ -105,11 +114,21 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
     echo(f"🔍 Starting scan of: {url}")
 
     try:
-        results = asyncio.run(run_scan(url, max_pages, ignore_robots))
+        results = asyncio.run(run_scan(url, max_pages, ignore_robots,
+                                       user_agent))
 
         robots_skipped = results.get('robots_skipped', 0)
         if robots_skipped:
             echo(f"🤖 robots.txt: skipped {robots_skipped} URL(s) it disallows")
+
+        crawl_status = (results.get('scan') or {}).get('crawl_status') or {}
+        if crawl_status.get('complete') is False:
+            hosts = ', '.join(crawl_status.get('rate_limited_hosts') or [])
+            echo(f"⚠️  Crawl incomplete: {hosts or 'a host'} kept rate-"
+                 f"limiting the crawler (HTTP 429) and was cut off; "
+                 f"{crawl_status.get('unvisited_urls', 0)} URL(s) were "
+                 f"left unvisited. Try again later or pass a different "
+                 f"--user-agent.", err=True)
 
         if as_json:
             # stdout must carry exactly one JSON document: when a report
@@ -141,14 +160,16 @@ def scan(url: str, max_pages: int, ignore_robots_flag: bool, as_json: bool,
         fail(f"Error during scan: {e}")
 
 
-async def run_scan(url: str, max_pages: int, ignore_robots: bool) -> dict:
+async def run_scan(url: str, max_pages: "int | None", ignore_robots: bool,
+                   user_agent: "str | None" = None) -> dict:
     """
     Execute the scan asynchronously.
 
     Args:
         url: Target URL
-        max_pages: Maximum pages to crawl
+        max_pages: Maximum pages to crawl, or None for no limit
         ignore_robots: Whether to ignore robots.txt
+        user_agent: --user-agent option value (profile or custom string)
 
     Returns:
         Scan results dictionary
@@ -159,7 +180,8 @@ async def run_scan(url: str, max_pages: int, ignore_robots: bool) -> dict:
     db = Database()
     try:
         pipeline_results = await run_scan_pipeline(
-            db, url, max_pages, ignore_robots, guard=guard)
+            db, url, max_pages, ignore_robots, guard=guard,
+            user_agent=user_agent)
 
         results = db.get_scan_results(pipeline_results['scan_id'])
         results['seo_grade'] = pipeline_results['seo_grade']
@@ -176,6 +198,10 @@ async def run_scan(url: str, max_pages: int, ignore_robots: bool) -> dict:
 _ISSUE_CATEGORIES = [
     ('🔗 Broken Links & Resources:',
      ('broken_link', 'broken_image', 'broken_script', 'broken_stylesheet'),
+     ()),
+    ('🚦 Crawl & Response Codes:',
+     ('crawl_rate_limited', 'internal_redirect', 'blocked_by_robots',
+      'insecure_http_link'),
      ()),
     ('📝 Missing Titles:',
      ('missing_title',),

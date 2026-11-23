@@ -275,3 +275,140 @@ class TestNormalizedResourceLookup:
         issues = module.analyze(sample_scan_id, crawled_pages)
 
         assert len(issues) == 0
+
+class TestRateLimitedResources:
+    """A 429 is an unverifiable URL, not a broken link (SF behaviour)."""
+
+    def test_429_produces_one_site_level_notice(
+            self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+
+        crawled_pages = [
+            {
+                'url': 'https://example.com',
+                'status': 200,
+                'html': '<html></html>',
+                'resources': [
+                    {'url': 'https://example.com/a', 'type': 'anchor'},
+                    {'url': 'https://example.com/b', 'type': 'anchor'},
+                ],
+            },
+            {'url': 'https://example.com/a', 'status': 429,
+             'resources': [], 'rate_limited': True},
+            {'url': 'https://example.com/b', 'status': 429,
+             'resources': [], 'rate_limited': True},
+        ]
+
+        issues = module.analyze(sample_scan_id, crawled_pages)
+
+        # No per-URL broken_link issues for the throttled URLs.
+        assert not [i for i in issues if i['issue_type'] == 'broken_link']
+        limited = [i for i in issues if i['issue_type'] == 'crawl_rate_limited']
+        assert len(limited) == 1
+        assert limited[0]['severity'] == 'info'
+        assert '2' in limited[0]['description']
+
+    def test_503_stays_a_broken_link(self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+
+        crawled_pages = [
+            {
+                'url': 'https://example.com',
+                'status': 200,
+                'html': '<html></html>',
+                'resources': [
+                    {'url': 'https://example.com/dead', 'type': 'anchor'},
+                ],
+            },
+            {'url': 'https://example.com/dead', 'status': 503,
+             'resources': [], 'rate_limited': True},
+        ]
+
+        issues = module.analyze(sample_scan_id, crawled_pages)
+
+        broken = [i for i in issues if i['issue_type'] == 'broken_link']
+        assert len(broken) == 1
+        assert '503' in broken[0]['description']
+        assert not [i for i in issues
+                    if i['issue_type'] == 'crawl_rate_limited']
+
+    def test_404_still_reports_as_broken(self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+
+        crawled_pages = [
+            {
+                'url': 'https://example.com',
+                'status': 200,
+                'html': '<html></html>',
+                'resources': [
+                    {'url': 'https://example.com/missing', 'type': 'anchor'},
+                ],
+            },
+            {'url': 'https://example.com/missing', 'status': 404,
+             'resources': []},
+        ]
+
+        issues = module.analyze(sample_scan_id, crawled_pages)
+
+        assert [i for i in issues if i['issue_type'] == 'broken_link']
+
+
+class TestTrippedHostUnreachable:
+    """Status-0 results on a host that tripped the rate-limit circuit
+    breaker are unverifiable (connection drops are part of the block),
+    not broken links."""
+
+    TRIPPED = {'complete': False, 'stopped_reason': 'rate_limited',
+               'rate_limited_hosts': ['https://example.com:443'],
+               'unvisited_urls': 3}
+
+    def _pages(self, *extra):
+        root = {
+            'url': 'https://example.com',
+            'status': 200,
+            'html': '<html></html>',
+            'resources': [
+                {'url': 'https://example.com/gone', 'type': 'anchor'},
+                {'url': 'https://other.test/gone', 'type': 'anchor'},
+            ],
+        }
+        return [root, *extra]
+
+    def test_status_0_on_tripped_host_is_unverifiable(
+            self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+        pages = self._pages(
+            {'url': 'https://example.com/gone', 'status': 0,
+             'resources': []},
+            {'url': 'https://other.test/gone', 'status': 0,
+             'resources': []},
+        )
+
+        issues = module.analyze(sample_scan_id, pages,
+                                crawl_status=self.TRIPPED)
+
+        broken = [i for i in issues if i['issue_type'] == 'broken_link']
+        assert [i['url'] for i in broken] == ['https://other.test/gone']
+        limited = [i for i in issues
+                   if i['issue_type'] == 'crawl_rate_limited']
+        assert len(limited) == 1
+        assert '1 URL(s)' in limited[0]['description']
+        assert '3 URL(s) unvisited' in limited[0]['description']
+
+    def test_status_0_without_trip_still_reports_broken(
+            self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+        pages = self._pages(
+            {'url': 'https://example.com/gone', 'status': 0,
+             'resources': []},
+        )
+
+        issues = module.analyze(sample_scan_id, pages)
+
+        broken = [i for i in issues if i['issue_type'] == 'broken_link']
+        assert len(broken) == 1
+        assert 'host unreachable' in broken[0]['description']
+
+    def test_sms_link_is_ignored(self):
+        module = BrokenLinksModule(None)
+        assert module._should_ignore_url('sms:786-973-3380') is True

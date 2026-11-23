@@ -20,6 +20,9 @@ def test_cancelled_scan_deletes_the_phantom_row(tmp_path, monkeypatch):
     class FakeCrawler:
         robots_skipped_count = 0
         robots_skipped_urls = set()
+        robots_skipped_sources = {}
+        rate_limit_tripped_hosts = set()
+        unvisited_due_to_rate_limit = set()
         robots_server_error_status = None
 
         def __init__(self, *args, **kwargs):

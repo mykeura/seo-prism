@@ -35,8 +35,10 @@ def clean_env(monkeypatch):
 def client(monkeypatch):
     captured = {}
 
-    async def fake_pipeline(db, url, max_pages, ignore_robots):
+    async def fake_pipeline(db, url, max_pages, ignore_robots,
+                            user_agent=None):
         captured['max_pages'] = max_pages
+        captured['user_agent'] = user_agent
         return {
             'scan_id': 1,
             'html_page_count': 3,
@@ -78,7 +80,8 @@ def _seed_scan(db, url, pages, issues):
 # --- max_pages limit -------------------------------------------------------
 
 @pytest.mark.parametrize('sent,expected', [
-    (None, 100),
+    # No max_pages means no crawl limit at all: the pipeline gets None.
+    (None, None),
     (1, 1),
     (0, 1),
     (-5, 1),
@@ -206,7 +209,8 @@ def test_scan_allows_private_target_without_guard(client):
 # --- error hygiene --------------------------------------------------------------
 
 def test_scan_unreachable_returns_502(client, monkeypatch):
-    async def unreachable(db, url, max_pages, ignore_robots):
+    async def unreachable(db, url, max_pages, ignore_robots,
+                        user_agent=None):
         raise ScanTargetUnreachable(f"Could not reach '{url}'")
 
     monkeypatch.setattr(main, 'run_scan_pipeline', unreachable)
@@ -219,7 +223,8 @@ def test_scan_unreachable_returns_502(client, monkeypatch):
 
 
 def test_scan_blocked_by_robots_returns_400(client, monkeypatch):
-    async def blocked(db, url, max_pages, ignore_robots):
+    async def blocked(db, url, max_pages, ignore_robots,
+                     user_agent=None):
         raise ScanBlockedByRobots(f"robots.txt disallows the scan target '{url}'")
 
     monkeypatch.setattr(main, 'run_scan_pipeline', blocked)
@@ -232,7 +237,8 @@ def test_scan_blocked_by_robots_returns_400(client, monkeypatch):
 
 
 def test_scan_error_is_sanitized(client, monkeypatch):
-    async def boom(db, url, max_pages, ignore_robots):
+    async def boom(db, url, max_pages, ignore_robots,
+                  user_agent=None):
         raise RuntimeError('secret: sqlite:////home/operator/hidden.db')
 
     monkeypatch.setattr(main, 'run_scan_pipeline', boom)
@@ -289,7 +295,8 @@ def test_scan_accepts_ipv6_literal(client):
 
 
 def test_scan_response_separates_info_notices(client, monkeypatch):
-    async def fake_pipeline(db, url, max_pages, ignore_robots):
+    async def fake_pipeline(db, url, max_pages, ignore_robots,
+                            user_agent=None):
         return {
             'scan_id': 1,
             'html_page_count': 2,
@@ -426,3 +433,28 @@ def test_scans_respects_optional_api_key(db_client, monkeypatch):
     _seed_scan(db, 'https://example.com', 1, {})
     assert http.get('/scans').status_code == 401
     assert http.get('/scans', headers={'X-API-Key': 'sekrit'}).status_code == 200
+
+# --- user_agent option ----------------------------------------------------
+
+
+def test_scan_accepts_user_agent_profile(client):
+    http, captured = client
+    resp = http.post('/scan', json={'url': 'http://localhost:3000',
+                                    'user_agent': 'googlebot'})
+    assert resp.status_code == 200
+    assert captured['user_agent'] == 'googlebot'
+
+
+def test_scan_defaults_user_agent_to_none(client):
+    http, captured = client
+    resp = http.post('/scan', json={'url': 'http://localhost:3000'})
+    assert resp.status_code == 200
+    assert captured['user_agent'] is None
+
+
+@pytest.mark.parametrize('bad', ['', '   ', 'bad\nua', 'x' * 513])
+def test_scan_rejects_invalid_user_agent(client, bad):
+    http, _ = client
+    resp = http.post('/scan', json={'url': 'http://localhost:3000',
+                                    'user_agent': bad})
+    assert resp.status_code == 422

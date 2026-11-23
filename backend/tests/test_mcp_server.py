@@ -76,7 +76,8 @@ class _FakeDB:
 def test_seo_scan_clamps_only_when_env_limit_is_set(monkeypatch):
     captured = {}
 
-    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None):
+    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None,
+                            user_agent=None):
         captured['max_pages'] = max_pages
         return {'scan_id': 1, 'html_page_count': 1, 'issues': [],
                 'seo_grade': {'grade': 'A', 'score': 95}, 'resource_analysis': {}}
@@ -88,8 +89,15 @@ def test_seo_scan_clamps_only_when_env_limit_is_set(monkeypatch):
     asyncio.run(mcp_server.seo_scan('http://127.0.0.1:1', max_pages=99999))
     assert captured['max_pages'] == 99999
 
+    # No max_pages argument means no crawl limit: the pipeline gets None.
+    asyncio.run(mcp_server.seo_scan('http://127.0.0.1:1'))
+    assert captured['max_pages'] is None
+
     monkeypatch.setenv('SEO_PRISM_MAX_PAGES_LIMIT', '30')
     asyncio.run(mcp_server.seo_scan('http://127.0.0.1:1', max_pages=99999))
+    assert captured['max_pages'] == 30
+
+    asyncio.run(mcp_server.seo_scan('http://127.0.0.1:1'))
     assert captured['max_pages'] == 30
 
     asyncio.run(mcp_server.seo_scan('http://127.0.0.1:1', max_pages=0))
@@ -99,7 +107,8 @@ def test_seo_scan_clamps_only_when_env_limit_is_set(monkeypatch):
 def test_seo_scan_blocks_private_target_when_guard_enabled(monkeypatch):
     calls = []
 
-    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None):
+    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None,
+                            user_agent=None):
         calls.append(url)
         return {'scan_id': 1, 'html_page_count': 1, 'issues': [],
                 'seo_grade': {'grade': 'A', 'score': 95}, 'resource_analysis': {}}
@@ -116,7 +125,8 @@ def test_seo_scan_blocks_private_target_when_guard_enabled(monkeypatch):
 
 
 def test_seo_scan_returns_error_when_target_is_unreachable(monkeypatch):
-    async def unreachable(db, url, max_pages, ignore_robots, guard=None):
+    async def unreachable(db, url, max_pages, ignore_robots, guard=None,
+                          user_agent=None):
         raise ScanTargetUnreachable(f"Could not reach '{url}'")
 
     monkeypatch.setattr(mcp_server, 'Database', lambda *a, **k: _FakeDB())
@@ -128,7 +138,8 @@ def test_seo_scan_returns_error_when_target_is_unreachable(monkeypatch):
 
 
 def test_seo_scan_reports_actionable_totals_separately(monkeypatch):
-    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None):
+    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None,
+                            user_agent=None):
         return {
             'scan_id': 1,
             'html_page_count': 1,
@@ -187,3 +198,26 @@ def test_mcp_stdio_call_invalid_url():
     result = asyncio.run(_session())
     text = result.content[0].text
     assert 'error' in json.loads(text) or 'error' in text
+
+
+def test_seo_scan_forwards_and_validates_user_agent(monkeypatch):
+    captured = {}
+
+    async def fake_pipeline(db, url, max_pages, ignore_robots, guard=None,
+                            user_agent=None):
+        captured['user_agent'] = user_agent
+        return {'scan_id': 1, 'html_page_count': 1, 'issues': [],
+                'seo_grade': {'grade': 'A', 'score': 95},
+                'resource_analysis': {}, 'crawl_status': {'complete': True}}
+
+    monkeypatch.setattr(mcp_server, 'Database', lambda *a, **k: _FakeDB())
+    monkeypatch.setattr(mcp_server, 'run_scan_pipeline', fake_pipeline)
+
+    result = asyncio.run(
+        mcp_server.seo_scan('http://127.0.0.1:1', user_agent='googlebot'))
+    assert captured['user_agent'] == 'googlebot'
+    assert result['scan']['crawl_status'] == {'complete': True}
+
+    result = asyncio.run(
+        mcp_server.seo_scan('http://127.0.0.1:1', user_agent='bad\nagent'))
+    assert 'error' in result

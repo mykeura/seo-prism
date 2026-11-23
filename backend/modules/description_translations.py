@@ -75,6 +75,10 @@ STATIC_DESCRIPTIONS_ES = {
         'Archivo llms.txt encontrado - ayuda a los modelos de IA a entender tu sitio',
     'llms.txt file not found - optional but recommended for AI discoverability':
         'Archivo llms.txt no encontrado - opcional pero recomendado para la descubribilidad por IA',
+    'Internal URL is linked but robots.txt disallows crawling it':
+        'La URL interna está enlazada pero robots.txt no permite rastrearla',
+    'Internal URL is referenced over insecure http:// on an https site':
+        'La URL interna se referencia con http:// inseguro en un sitio https',
     'The site appears to be a JavaScript-rendered application (SPA): the crawl is '
     'based on unrendered HTML, so titles and content may appear missing even though '
     'they are visible in a browser':
@@ -133,6 +137,19 @@ PATTERN_DESCRIPTIONS_ES = [
     (r'^Schema (.+) missing required properties: (.+)$',
      'El esquema {0} tiene propiedades requeridas ausentes: {1}'),
     (r'^Invalid JSON-LD syntax: (.+)$', 'Sintaxis JSON-LD inválida: {0}'),
+    (r'^Internal link redirects \(HTTP (\d+)\) to (.+); linked from (\d+) pages?$',
+     'El enlace interno redirige (HTTP {0}) a {1}; enlazado desde {2} página(s)'),
+    (r'^(\d+) URL\(s\) could not be verified: the site rate-limited the crawl '
+     r'with HTTP 429 responses; the crawl stopped early, leaving (\d+) URL\(s\) '
+     r'unvisited\. Try again later or use a different user agent \(--user-agent\)$',
+     '{0} URL(s) no se pudieron verificar: el sitio limitó el rastreo con '
+     'respuestas HTTP 429; el rastreo se detuvo antes de tiempo y quedaron '
+     '{1} URL(s) sin visitar. Inténtalo más tarde o usa otro user agent '
+     '(--user-agent)'),
+    (r'^(\d+) URL\(s\) could not be verified: the site rate-limited the crawl '
+     r'with HTTP 429 responses$',
+     '{0} URL(s) no se pudieron verificar: el sitio limitó el rastreo con '
+     'respuestas HTTP 429'),
 ]
 
 _COMPILED_PATTERNS = [(re.compile(pattern), template)

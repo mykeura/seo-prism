@@ -19,6 +19,7 @@ from core.issues import count_actionable_issues
 from core.net_guard import NetworkGuard
 from core.pipeline import ScanError, run_scan_pipeline
 from core.url_utils import is_local, validate_url
+from core.user_agents import resolve_user_agent
 from database import Database
 from limits import get_max_pages_limit
 from version import __version__
@@ -65,7 +66,12 @@ async def require_api_key(
 class ScanRequest(BaseModel):
     """Request model for scan endpoint."""
     url: str
-    max_pages: Optional[int] = 100
+    # The tool imposes no default page limit; None means crawl the whole
+    # site (the operator env cap still bounds it when configured).
+    max_pages: Optional[int] = None
+    # Profile name ('seo-prism', 'googlebot', 'chrome') or a custom
+    # User-Agent string; None uses the SEO-Prism identity.
+    user_agent: Optional[str] = None
 
 
 class ScanResponse(BaseModel):
@@ -78,6 +84,7 @@ class ScanResponse(BaseModel):
     message: str
     seo_grade: dict
     resource_analysis: dict
+    crawl_status: Optional[dict] = None
 
 
 class Issue(BaseModel):
@@ -174,15 +181,22 @@ async def start_scan(request: ScanRequest):
         raise _internal_error()
 
     try:
-        # Same clamp the MCP server enforces: max_pages >= 1 always, and an
-        # upper bound only when the operator set SEO_PRISM_MAX_PAGES_LIMIT.
-        max_pages = request.max_pages if request.max_pages is not None else 100
-        max_pages = max(1, max_pages)
+        # Same clamp the MCP server enforces: max_pages >= 1 when given,
+        # None means unlimited, and an upper bound applies only when the
+        # operator set SEO_PRISM_MAX_PAGES_LIMIT.
+        max_pages = request.max_pages
+        if max_pages is not None:
+            max_pages = max(1, max_pages)
         limit = get_max_pages_limit()
         if limit is not None:
-            max_pages = min(max_pages, limit)
+            max_pages = limit if max_pages is None else min(max_pages, limit)
+        try:
+            resolve_user_agent(request.user_agent)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
         pipeline_results = await run_scan_pipeline(
-            db, request.url, max_pages, ignore_robots
+            db, request.url, max_pages, ignore_robots,
+            user_agent=request.user_agent
         )
         
         if is_local_url:
@@ -199,11 +213,14 @@ async def start_scan(request: ScanRequest):
             info_notices=len(pipeline_results['issues']) - total_issues,
             message=message,
             seo_grade=pipeline_results['seo_grade'],
-            resource_analysis=pipeline_results['resource_analysis']
+            resource_analysis=pipeline_results['resource_analysis'],
+            crawl_status=pipeline_results.get('crawl_status')
         )
     
     except ScanError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc))
+    except HTTPException:
+        raise
     except Exception:
         raise _internal_error()
     finally:

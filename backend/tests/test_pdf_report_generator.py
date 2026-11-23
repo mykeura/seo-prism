@@ -277,6 +277,39 @@ class TestTranslateDescription:
             'es', 'Invalid header hierarchy: H1 -> H4 (expected H2 or lower)') == \
             'Jerarquía de encabezados inválida: H1 -> H4 (se esperaba H2 o inferior)'
 
+    def test_response_code_descriptions_es(self):
+        assert translate_description(
+            'es',
+            'Internal URL is linked but robots.txt disallows crawling it') == \
+            'La URL interna está enlazada pero robots.txt no permite rastrearla'
+        assert translate_description(
+            'es',
+            'Internal URL is referenced over insecure http:// on an https '
+            'site') == \
+            'La URL interna se referencia con http:// inseguro en un sitio https'
+        assert translate_description(
+            'es',
+            'Internal link redirects (HTTP 301) to https://x.test/new; '
+            'linked from 3 pages') == \
+            'El enlace interno redirige (HTTP 301) a https://x.test/new; ' \
+            'enlazado desde 3 página(s)'
+        assert translate_description(
+            'es',
+            '2 URL(s) could not be verified: the site rate-limited the '
+            'crawl with HTTP 429 responses') == \
+            '2 URL(s) no se pudieron verificar: el sitio limitó el rastreo ' \
+            'con respuestas HTTP 429'
+        assert translate_description(
+            'es',
+            '2 URL(s) could not be verified: the site rate-limited the '
+            'crawl with HTTP 429 responses; the crawl stopped early, '
+            'leaving 9 URL(s) unvisited. Try again later or use a '
+            'different user agent (--user-agent)') == \
+            '2 URL(s) no se pudieron verificar: el sitio limitó el rastreo ' \
+            'con respuestas HTTP 429; el rastreo se detuvo antes de tiempo ' \
+            'y quedaron 9 URL(s) sin visitar. Inténtalo más tarde o usa ' \
+            'otro user agent (--user-agent)'
+
     def test_fallback_returns_original(self):
         assert translate_description('es', 'A brand new module message') == \
             'A brand new module message'

@@ -72,16 +72,17 @@ def runner():
 
 def _patch_run_scan(monkeypatch, results):
     """Replace cli.run_scan with a fake async function returning `results`."""
-    async def fake_run_scan(url, max_pages, ignore_robots):
+    async def fake_run_scan(url, max_pages, ignore_robots, user_agent=None):
         return results
     monkeypatch.setattr(cli, 'run_scan', fake_run_scan)
 
 
 def _patch_run_scan_recording(monkeypatch, results, calls):
     """Replace cli.run_scan, recording every call's arguments in `calls`."""
-    async def fake_run_scan(url, max_pages, ignore_robots):
+    async def fake_run_scan(url, max_pages, ignore_robots, user_agent=None):
         calls.append({'url': url, 'max_pages': max_pages,
-                      'ignore_robots': ignore_robots})
+                      'ignore_robots': ignore_robots,
+                      'user_agent': user_agent})
         return results
     monkeypatch.setattr(cli, 'run_scan', fake_run_scan)
 
@@ -314,7 +315,7 @@ class TestFailureExitCodes:
         assert 'Invalid URL' in result.stderr
 
     def test_scan_failure_exits_nonzero(self, runner, monkeypatch):
-        async def failing_scan(url, max_pages, ignore_robots):
+        async def failing_scan(url, max_pages, ignore_robots, user_agent=None):
             raise ScanTargetUnreachable('target is down')
 
         monkeypatch.setattr(cli, 'run_scan', failing_scan)
@@ -325,7 +326,7 @@ class TestFailureExitCodes:
         assert 'target is down' in result.stderr
 
     def test_scan_failure_json_is_machine_readable(self, runner, monkeypatch):
-        async def failing_scan(url, max_pages, ignore_robots):
+        async def failing_scan(url, max_pages, ignore_robots, user_agent=None):
             raise ScanTargetUnreachable('target is down')
 
         monkeypatch.setattr(cli, 'run_scan', failing_scan)
@@ -421,3 +422,62 @@ class TestMaxPagesHelp:
         # click wraps help text at the terminal width, so compare without
         # line breaks.
         assert 'no hard cap' in ' '.join(result.output.split())
+
+
+class TestUserAgentOption:
+    def test_user_agent_is_forwarded_to_the_scan(self, runner, monkeypatch):
+        calls = []
+        _patch_run_scan_recording(monkeypatch, make_results([]), calls)
+
+        result = runner.invoke(
+            cli.scan, ['--url', 'https://example.com',
+                       '--user-agent', 'googlebot'])
+
+        assert result.exit_code == 0
+        assert calls[0]['user_agent'] == 'googlebot'
+
+    def test_invalid_user_agent_fails_before_scanning(
+            self, runner, monkeypatch):
+        calls = []
+        _patch_run_scan_recording(monkeypatch, make_results([]), calls)
+
+        result = runner.invoke(
+            cli.scan, ['--url', 'https://example.com',
+                       '--user-agent', 'bad\nagent'])
+
+        assert result.exit_code == 1
+        assert 'Invalid --user-agent' in result.stderr
+        assert calls == []
+
+
+class TestIncompleteCrawlWarning:
+    def test_rate_limited_crawl_warns_on_stderr(self, runner, monkeypatch):
+        results = make_results([])
+        results['scan']['crawl_status'] = {
+            'complete': False,
+            'stopped_reason': 'rate_limited',
+            'rate_limited_hosts': ['https://example.com:443'],
+            'unvisited_urls': 42,
+        }
+        _patch_run_scan(monkeypatch, results)
+
+        result = runner.invoke(cli.scan, ['--url', 'https://example.com'])
+
+        assert result.exit_code == 0
+        assert 'Crawl incomplete' in result.stderr
+        assert '42' in result.stderr
+
+    def test_complete_crawl_shows_no_warning(self, runner, monkeypatch):
+        results = make_results([])
+        results['scan']['crawl_status'] = {
+            'complete': True,
+            'stopped_reason': None,
+            'rate_limited_hosts': [],
+            'unvisited_urls': 0,
+        }
+        _patch_run_scan(monkeypatch, results)
+
+        result = runner.invoke(cli.scan, ['--url', 'https://example.com'])
+
+        assert result.exit_code == 0
+        assert 'Crawl incomplete' not in result.stderr

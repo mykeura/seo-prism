@@ -42,6 +42,39 @@ class _FakeCrawler(Crawler):
         }
 
 
+class _FiniteFakeCrawler(Crawler):
+    """A crawler whose link graph ends after `total_pages` fetches."""
+
+    def __init__(self, total_pages):
+        super().__init__('http://localhost/', ignore_robots=True)
+        self.session = object()
+        self.total_pages = total_pages
+        self.fetched = 0
+
+    async def _pace(self, url):
+        pass
+
+    async def _fetch_page(self, url):
+        page_url = normalize_url(url)
+        if page_url in self.visited_urls:
+            return None
+        self.visited_urls.add(page_url)
+        self.fetched += 1
+        if self.fetched >= self.total_pages:
+            links = []
+        else:
+            # A linear chain: one new URL per page, so the queue drains at
+            # exactly total_pages and the crawl is truly finite.
+            links = [f'http://localhost/p{self.fetched}']
+        return {
+            'url': page_url,
+            'status': 200,
+            'links': links,
+            'resources': [],
+            'html': '<html></html>',
+        }
+
+
 @pytest.mark.parametrize('max_pages', [1, 5, 25, 100])
 def test_crawl_never_exceeds_max_pages(max_pages):
     crawler = _FakeCrawler()
@@ -49,6 +82,15 @@ def test_crawl_never_exceeds_max_pages(max_pages):
     pages = asyncio.run(crawler.crawl(max_pages=max_pages))
 
     assert len(pages) == max_pages
+
+
+def test_none_max_pages_means_unlimited():
+    # The tool imposes no default ceiling: None crawls the whole link graph.
+    crawler = _FiniteFakeCrawler(total_pages=60)
+
+    pages = asyncio.run(crawler.crawl(max_pages=None))
+
+    assert len(pages) == 60
 
 
 def test_zero_max_pages_is_normalised_to_one():

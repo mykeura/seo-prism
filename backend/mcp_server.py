@@ -18,6 +18,7 @@ from core.issues import count_actionable_issues
 from core.net_guard import NetworkGuard
 from core.pipeline import ScanError, run_scan_pipeline
 from core.url_utils import is_local, validate_url
+from core.user_agents import resolve_user_agent
 from database import Database
 from limits import get_max_pages_limit
 from version import __version__
@@ -53,9 +54,15 @@ def build_server() -> tuple[MCPServer, Callable[..., Any]]:
             "list, the A-F SEO grade and a resource analysis summary."
         ),
     )
-    async def seo_scan(url: str, max_pages: int = 25) -> dict:
+    async def seo_scan(url: str, max_pages: int | None = None,
+                       user_agent: str | None = None) -> dict:
         if not validate_url(url):
             return {"error": f"Invalid URL: {url}"}
+
+        try:
+            resolve_user_agent(user_agent)
+        except ValueError as exc:
+            return {"error": f"Invalid user_agent: {exc}"}
 
         guard = NetworkGuard.from_env()
         try:
@@ -63,16 +70,18 @@ def build_server() -> tuple[MCPServer, Callable[..., Any]]:
         except ValueError as exc:
             return {"error": str(exc)}
 
-        # max_pages >= 1 always; the upper bound applies only when the
-        # operator set SEO_PRISM_MAX_PAGES_LIMIT.
-        max_pages = max(1, max_pages)
+        # max_pages >= 1 when given; None means no crawl limit. An upper
+        # bound applies only when the operator set SEO_PRISM_MAX_PAGES_LIMIT.
+        if max_pages is not None:
+            max_pages = max(1, max_pages)
         limit = get_max_pages_limit()
         if limit is not None:
-            max_pages = min(max_pages, limit)
+            max_pages = limit if max_pages is None else min(max_pages, limit)
         db = Database()
         try:
             result = await run_scan_pipeline(
-                db, url, max_pages, ignore_robots=is_local(url), guard=guard
+                db, url, max_pages, ignore_robots=is_local(url), guard=guard,
+                user_agent=user_agent
             )
         except ScanError as exc:
             return {"error": str(exc)}
@@ -88,6 +97,7 @@ def build_server() -> tuple[MCPServer, Callable[..., Any]]:
                 "total_issues": total_issues,
                 "info_notices": len(result["issues"]) - total_issues,
                 "version": __version__,
+                "crawl_status": result.get("crawl_status"),
             },
             "issues": result["issues"],
             "seo_grade": result["seo_grade"],

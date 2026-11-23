@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
 from typing import List, Dict
+from core.indexability import is_indexable
 from core.soup import page_title, soup_for
 from database import Database
 from modules.header_hierarchy import analyze_header_hierarchy
@@ -35,8 +36,14 @@ class MetaTagsModule:
         h1_texts_by_url = {}
         h1_pages = {}
         h1_display = {}
+        indexable_pages = set()
         for page in crawled_pages:
             page_h1_texts = []
+            # Duplicate H1s are only compared between indexable pages (the
+            # Screaming Frog rule): a noindex or canonicalised page does not
+            # compete for a snippet, so it is not a duplicate.
+            if is_indexable(page):
+                indexable_pages.add(id(page))
             try:
                 page_soup = soup_for(page)
                 if page_soup:
@@ -47,7 +54,8 @@ class MetaTagsModule:
                         normalized = text.lower()
                         page_h1_texts.append(normalized)
                         h1_display.setdefault(normalized, text)
-                        h1_pages.setdefault(normalized, []).append(page['url'])
+                        if id(page) in indexable_pages:
+                            h1_pages.setdefault(normalized, []).append(page['url'])
             except Exception as e:
                 print(f"Error extracting H1 on {page['url']}: {str(e)}")
             h1_texts_by_url[page['url']] = page_h1_texts
@@ -167,7 +175,7 @@ class MetaTagsModule:
                         description=issue['description'],
                         severity='high'
                     )
-                other_urls = list(dict.fromkeys(
+                other_urls = [] if id(page) not in indexable_pages else list(dict.fromkeys(
                     url for url in h1_pages.get(current_h1, [])
                     if url != page_url
                 ))

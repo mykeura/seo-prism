@@ -4,6 +4,7 @@
 import asyncio
 from typing import List, Dict
 from database import Database
+from core.indexability import is_indexable
 from core.soup import page_title, soup_for
 
 
@@ -45,7 +46,12 @@ class DuplicateContentModule:
         for page in pages:
             if not page.get('html'):
                 continue
-                
+            # Only indexable pages compete for a snippet: a noindex page or
+            # one canonicalising elsewhere is not a duplicate in Google's
+            # eyes (same rule Screaming Frog applies).
+            if not is_indexable(page):
+                continue
+
             url = page['url']
 
             soup = soup_for(page)

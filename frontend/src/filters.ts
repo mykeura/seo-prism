@@ -215,3 +215,12 @@ export function getThinContentIssues(issues: Issue[]): Issue[] {
     i.issue_type === 'spa_detected'
   )
 }
+
+export function getResponseCodeIssues(issues: Issue[]): Issue[] {
+  return issues.filter(i =>
+    i.issue_type === 'crawl_rate_limited' ||
+    i.issue_type === 'internal_redirect' ||
+    i.issue_type === 'blocked_by_robots' ||
+    i.issue_type === 'insecure_http_link'
+  )
+}

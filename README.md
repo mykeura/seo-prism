@@ -149,7 +149,7 @@ python cli.py --url <URL> --generate-report --report-format pptx  # editable Pow
 **Available options:**
 
 - `--url` (required): Target URL to scan
-- `--max-pages` (optional, default 100, minimum 1): Maximum number of pages to crawl (no hard cap: any larger value is honored)
+- `--max-pages` (optional, minimum 1): Maximum number of pages to crawl (no default limit — the whole site is crawled; no hard cap: any larger value is honored)
 - `--ignore-robots` (flag): Ignore robots.txt even for remote URLs (local URLs are always scanned without robots.txt)
 - `--json` (flag): Print complete scan results as JSON to stdout (progress goes to stderr)
 - `--generate-report` (flag): Enable report generation

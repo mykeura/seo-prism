@@ -149,3 +149,65 @@ class TestStandardFilesModule:
 
         assert 'sitemap_found' in types
         assert 'missing_sitemap' not in types
+
+
+class _StatusHandler(http.server.BaseHTTPRequestHandler):
+    """Answers every request with the same fixed status code."""
+    status = 200
+
+    def _reply(self):
+        self.send_response(self.status)
+        self.send_header('Content-Type', 'text/plain')
+        self.end_headers()
+        if self.command == 'GET':
+            self.wfile.write(b'x')
+
+    do_GET = _reply
+    do_HEAD = _reply
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def status_server():
+    servers = []
+
+    def start(status):
+        handler = type('Handler', (_StatusHandler,), {'status': status})
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        servers.append(server)
+        return f'http://127.0.0.1:{server.server_address[1]}'
+
+    yield start
+    for server in servers:
+        server.shutdown()
+
+
+class TestMissingMeansDefinitive404:
+    """missing_* findings require a definitive "not here" answer;
+    rate limiting and errors must not fabricate them."""
+
+    @pytest.mark.parametrize('status', [404, 410])
+    def test_definitive_absence_reports_missing(self, status_server, status):
+        issues, _ = _run_analyze(status_server(status))
+        types = _types(issues)
+        assert {'missing_robots_txt', 'missing_llms_txt',
+                'missing_sitemap'} <= types
+        # security.txt must be confirmed missing at BOTH locations.
+        assert 'missing_security_txt' in types
+
+    @pytest.mark.parametrize('status', [429, 503])
+    def test_error_status_reports_nothing(self, status_server, status):
+        issues, _ = _run_analyze(status_server(status))
+        types = _types(issues)
+        assert not [t for t in types if t.startswith('missing_')]
+        assert not [t for t in types if t.endswith('_found')]
+
+    def test_connection_refused_reports_nothing(self):
+        issues, _ = _run_analyze('http://127.0.0.1:1')
+        types = _types(issues)
+        assert not [t for t in types if t.startswith('missing_')]
+        assert not [t for t in types if t.endswith('_found')]

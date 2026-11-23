@@ -17,6 +17,14 @@ interface ScanFormProps {
   error: string | null
   /** 'hero' on the landing view, 'compact' once results are on screen. */
   variant?: 'hero' | 'compact'
+  /** Empty string means no limit (the whole site is crawled). */
+  maxPages: string
+  onMaxPagesChange: (value: string) => void
+  /** 'seo-prism' | 'googlebot' | 'chrome' | 'custom'. */
+  userAgent: string
+  onUserAgentChange: (value: string) => void
+  customUserAgent: string
+  onCustomUserAgentChange: (value: string) => void
 }
 
 export function ScanForm({
@@ -27,9 +35,18 @@ export function ScanForm({
   message,
   error,
   variant = 'hero',
+  maxPages,
+  onMaxPagesChange,
+  userAgent,
+  onUserAgentChange,
+  customUserAgent,
+  onCustomUserAgentChange,
 }: ScanFormProps) {
   const t = useT()
   const inputId = useId()
+  const maxPagesId = useId()
+  const userAgentId = useId()
+  const customUaId = useId()
   const hero = variant === 'hero'
 
   return (
@@ -72,6 +89,57 @@ export function ScanForm({
           >
             {loading ? t.form.scanning : t.form.scanAction}
           </Button>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm">
+          <div className="flex items-center gap-2">
+            <label htmlFor={maxPagesId} className="text-muted-foreground">
+              {t.form.maxPagesLabel}
+            </label>
+            <input
+              id={maxPagesId}
+              type="number"
+              min={1}
+              value={maxPages}
+              onChange={(e) => onMaxPagesChange(e.target.value)}
+              placeholder={t.form.maxPagesPlaceholder}
+              disabled={loading}
+              className="h-9 w-28 rounded-lg border border-white/10 bg-card/70 px-3 font-mono outline-none placeholder:text-muted-foreground/55 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor={userAgentId} className="text-muted-foreground">
+              {t.form.userAgentLabel}
+            </label>
+            <select
+              id={userAgentId}
+              value={userAgent}
+              onChange={(e) => onUserAgentChange(e.target.value)}
+              disabled={loading}
+              className="h-9 rounded-lg border border-white/10 bg-card/70 px-2 outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <option value="seo-prism">{t.form.userAgentSeoPrism}</option>
+              <option value="googlebot">{t.form.userAgentGooglebot}</option>
+              <option value="chrome">{t.form.userAgentChrome}</option>
+              <option value="custom">{t.form.userAgentCustom}</option>
+            </select>
+          </div>
+          {userAgent === 'custom' && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={customUaId} className="sr-only">
+                {t.form.userAgentLabel}
+              </label>
+              <input
+                id={customUaId}
+                type="text"
+                value={customUserAgent}
+                onChange={(e) => onCustomUserAgentChange(e.target.value)}
+                placeholder={t.form.customUserAgentPlaceholder}
+                disabled={loading}
+                className="h-9 w-64 rounded-lg border border-white/10 bg-card/70 px-3 font-mono outline-none placeholder:text-muted-foreground/55 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+            </div>
+          )}
         </div>
 
         {loading && (

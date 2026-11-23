@@ -6,6 +6,7 @@ import {
   faDatabase,
   faFileAlt,
   faFileImage,
+  faExchangeAlt,
   faFolder,
   faGlobe,
   faLink,
@@ -14,6 +15,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { BrokenLinksSection } from './components/sections/BrokenLinksSection'
+import { ResponseCodesSection } from './components/sections/ResponseCodesSection'
 import { MetaTagsSection } from './components/sections/MetaTagsSection'
 import { MetaLengthSection } from './components/sections/MetaLengthSection'
 import { ImagesAltSection } from './components/sections/ImagesAltSection'
@@ -27,6 +29,7 @@ import { StructuredDataSection } from './components/sections/StructuredDataSecti
 import { ThinContentSection } from './components/sections/ThinContentSection'
 import {
   getBrokenLinkIssues,
+  getResponseCodeIssues,
   getCanonicalIssues,
   getHeaderIssues,
   getHreflangIssues,
@@ -59,6 +62,13 @@ export const SECTIONS: SectionDef[] = [
     icon: faLink,
     issues: (r) => getBrokenLinkIssues(r.issues),
     render: (r) => <BrokenLinksSection results={r} />,
+  },
+  {
+    id: 'responseCodes',
+    title: (t) => t.sections.responseCodes.title,
+    icon: faExchangeAlt,
+    issues: (r) => getResponseCodeIssues(r.issues),
+    render: (r) => <ResponseCodesSection issues={r.issues} />,
   },
   {
     id: 'metaTags',

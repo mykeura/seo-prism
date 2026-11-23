@@ -36,6 +36,7 @@ TRANSLATIONS = {
         'placeholder_logo': '[Logo de la Agencia]',
         'call_to_action': 'Para asistencia profesional en la implementación de estas correcciones, contacte con nuestro equipo.',
         'grade_explanation': 'La calificación SEO se basa en el análisis de problemas técnicos que afectan el posicionamiento en Google.',
+        'crawl_incomplete_note': 'Nota: el rastreo se detuvo antes de tiempo porque el sitio limitó el crawler (HTTP 429); {unvisited} URL(s) quedaron sin visitar. Inténtelo más tarde o con otro user agent.',
         'issues_by_severity': 'Problemas por Severidad',
         'must_correct': 'Debe corregirse inmediatamente',
         'should_correct': 'Debería corregirse pronto',
@@ -86,6 +87,7 @@ TRANSLATIONS = {
         'placeholder_logo': '[Agency Logo]',
         'call_to_action': 'For professional assistance in implementing these corrections, please contact our team.',
         'grade_explanation': 'The SEO grade is based on the analysis of technical issues affecting Google rankings.',
+        'crawl_incomplete_note': 'Note: the crawl stopped early because the site rate-limited the crawler (HTTP 429); {unvisited} URL(s) were left unvisited. Try again later or with a different user agent.',
         'issues_by_severity': 'Issues by Severity',
         'must_correct': 'Must be corrected immediately',
         'should_correct': 'Should be corrected soon',
@@ -127,6 +129,22 @@ IMPACT_TEMPLATES = {
         'broken_stylesheet': {
             'impact': 'Las hojas de estilo rotas afectan la apariencia visual del sitio, comprometiendo la imagen de marca.',
             'priority_note': '⚠️ PRIORIDAD: MEDIA\nLas hojas de estilo rotas deben corregirse para mantener el diseño profesional.'
+        },
+        'crawl_rate_limited': {
+            'impact': 'El sitio limitó la velocidad del rastreo (HTTP 429), por lo que algunas URLs no pudieron verificarse.',
+            'priority_note': '⚠️ PRIORIDAD: INFORMATIVA\nLos resultados pueden estar incompletos; repetir el rastreo más lento verifica las URLs restantes.'
+        },
+        'internal_redirect': {
+            'impact': 'Los enlaces internos que pasan por una redirección desperdician presupuesto de rastreo y diluyen la autoridad.',
+            'priority_note': '⚠️ PRIORIDAD: BAJA\nLos enlaces internos deben apuntar directamente a la URL final.'
+        },
+        'blocked_by_robots': {
+            'impact': 'Las URLs enlazadas pero bloqueadas por robots.txt no pueden rastrearse ni analizarse.',
+            'priority_note': '⚠️ PRIORIDAD: BAJA\nRevisar si el robots.txt bloquea URLs que deberían ser indexables.'
+        },
+        'insecure_http_link': {
+            'impact': 'Las referencias http:// en un sitio https generan contenido mixto y desconfianza en el navegador.',
+            'priority_note': '⚠️ PRIORIDAD: MEDIA\nLas URLs internas deben referenciarse con https://.'
         },
         'missing_title': {
             'impact': 'Sin títulos optimizados, Google tiene dificultades para entender el contenido, afectando el CTR en resultados de búsqueda.',
@@ -309,6 +327,22 @@ IMPACT_TEMPLATES = {
         'broken_stylesheet': {
             'impact': 'Broken stylesheets affect the visual appearance of the site, compromising brand image.',
             'priority_note': '⚠️ PRIORITY: MEDIUM\nBroken stylesheets must be corrected to maintain professional design.'
+        },
+        'crawl_rate_limited': {
+            'impact': 'The site rate-limited the crawl (HTTP 429), so some URLs could not be verified.',
+            'priority_note': '⚠️ PRIORITY: INFO\nResults may be incomplete; re-running a slower crawl verifies the remaining URLs.'
+        },
+        'internal_redirect': {
+            'impact': 'Internal links that go through a redirect waste crawl budget and dilute authority.',
+            'priority_note': '⚠️ PRIORITY: LOW\nInternal links should point directly to the final URL.'
+        },
+        'blocked_by_robots': {
+            'impact': 'Linked URLs blocked by robots.txt cannot be crawled or analysed.',
+            'priority_note': '⚠️ PRIORITY: LOW\nReview whether robots.txt blocks URLs that should be indexable.'
+        },
+        'insecure_http_link': {
+            'impact': 'http:// references on an https site cause mixed content and browser distrust.',
+            'priority_note': '⚠️ PRIORITY: MEDIUM\nInternal URLs should be referenced with https://.'
         },
         'missing_title': {
             'impact': 'Without optimized titles, Google struggles to understand content, affecting CTR in search results.',
@@ -523,6 +557,10 @@ ISSUE_TYPE_LABELS = {
         'broken_script': 'Broken Script',
         'broken_stylesheet': 'Broken Stylesheet',
         'broken_resource': 'Broken Resource',
+        'crawl_rate_limited': 'Crawl Rate-Limited (HTTP 429)',
+        'internal_redirect': 'Internal Redirect',
+        'blocked_by_robots': 'Blocked by robots.txt',
+        'insecure_http_link': 'Insecure HTTP Link',
         'missing_title': 'Missing Title',
         'missing_description': 'Missing Meta Description',
         'duplicate_title': 'Duplicate Title',
@@ -587,6 +625,10 @@ ISSUE_TYPE_LABELS = {
         'broken_script': 'Script roto',
         'broken_stylesheet': 'Hoja de estilos rota',
         'broken_resource': 'Recurso roto',
+        'crawl_rate_limited': 'Rastreo limitado (HTTP 429)',
+        'internal_redirect': 'Redirección interna',
+        'blocked_by_robots': 'Bloqueado por robots.txt',
+        'insecure_http_link': 'Enlace HTTP inseguro',
         'missing_title': 'Falta el título',
         'missing_description': 'Falta la meta descripción',
         'duplicate_title': 'Título duplicado',

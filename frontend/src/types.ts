@@ -21,6 +21,13 @@ export interface SEOGrade {
   }
 }
 
+export interface CrawlStatus {
+  complete: boolean
+  stopped_reason: 'rate_limited' | null
+  rate_limited_hosts: string[]
+  unvisited_urls: number
+}
+
 export interface ScanResults {
   scan: {
     id: number
@@ -28,6 +35,7 @@ export interface ScanResults {
     timestamp: string
     total_pages: number
     total_issues: number
+    crawl_status?: CrawlStatus | null
   }
   issues: Issue[]
   pages: any[]

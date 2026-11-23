@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEO-Prism-Commercial
 # SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
+import json
 import os
 import sqlite3
 from datetime import datetime, timezone
@@ -88,9 +89,17 @@ class Database:
                 url TEXT NOT NULL,
                 timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
                 total_pages INTEGER DEFAULT 0,
-                total_issues INTEGER DEFAULT 0
+                total_issues INTEGER DEFAULT 0,
+                crawl_status TEXT
             )
         ''')
+
+        # Databases created before crawl_status existed need the column
+        # added in place; there is no migration runner in this project.
+        columns = {row[1] for row in
+                   cursor.execute('PRAGMA table_info(scans)')}
+        if 'crawl_status' not in columns:
+            cursor.execute('ALTER TABLE scans ADD COLUMN crawl_status TEXT')
         
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS pages (
@@ -261,6 +270,19 @@ class Database:
             (total_pages, total_issues, scan_id)
         )
         self.conn.commit()
+
+    def store_crawl_status(self, scan_id: int, crawl_status: Dict) -> None:
+        """Persist the crawl outcome (complete, stopped reason, unvisited).
+
+        Stored as JSON on the scan row so a reloaded result can still warn
+        that the report is partial.
+        """
+        cursor = self.conn.cursor()
+        cursor.execute(
+            'UPDATE scans SET crawl_status = ? WHERE id = ?',
+            (json.dumps(crawl_status), scan_id)
+        )
+        self.conn.commit()
     
     def get_scan_results(self, scan_id: int) -> Dict:
         """
@@ -298,6 +320,13 @@ class Database:
         scan_dict = dict(scan)
         if 'timestamp' in scan_dict:
             scan_dict['timestamp'] = _iso_utc(scan_dict['timestamp'])
+        # The column stores JSON text; the API/frontend want the object.
+        raw_status = scan_dict.get('crawl_status')
+        if isinstance(raw_status, str) and raw_status:
+            try:
+                scan_dict['crawl_status'] = json.loads(raw_status)
+            except (TypeError, ValueError):
+                scan_dict['crawl_status'] = None
         # Count from the issue rows instead of trusting the stored total:
         # info-level confirmations are not issues and older scans may have
         # been persisted with them included.
