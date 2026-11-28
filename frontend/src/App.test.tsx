@@ -203,6 +203,41 @@ describe('running a scan', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/9 URLs/)
   })
 
+  it.each(['0', '-5'])('rejects invalid max pages %s without calling the API', async (value) => {
+    const fetchMock = mockApi({ results: mixedResults() })
+    render(<App />)
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Website URL'), 'example.com')
+    await user.type(screen.getByLabelText('Max pages'), value)
+    await user.click(screen.getByRole('button', { name: 'Scan site' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Max pages must be a whole number of at least 1',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('renders a partial crawl_status without unvisited_urls as 0 URLs', async () => {
+    mockApi({
+      results: scanResults([], {
+        crawl_status: {
+          complete: false,
+          stopped_reason: 'rate_limited',
+          rate_limited_hosts: ['https://example.com:443'],
+        } as ScanResults['scan']['crawl_status'],
+      }),
+    })
+    render(<App />)
+
+    await scan('example.com')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/Crawl incomplete/)
+    expect(alert).toHaveTextContent(/0 URLs/)
+    expect(alert).not.toHaveTextContent(/undefined/)
+  })
+
   it('uses http for local addresses', async () => {
     const fetchMock = mockApi({ results: mixedResults() })
     render(<App />)

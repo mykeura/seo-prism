@@ -11,6 +11,7 @@ export const es: Translations = {
     noIssuesBody: '¡Tu sitio web se ve genial!',
     startScanFailed: 'No se pudo iniciar el análisis',
     resultsFailed: 'No se pudieron obtener los resultados',
+    maxPagesInvalid: 'El máximo de páginas debe ser un número entero mayor o igual a 1',
     genericError: 'Ocurrió un error',
     footer: (version: string) => `SEO Prism v${version}`,
     backendUnreachable: (url: string) =>

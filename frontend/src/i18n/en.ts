@@ -9,6 +9,7 @@ export const en = {
     noIssuesBody: 'Your website looks great!',
     startScanFailed: 'Failed to start scan',
     resultsFailed: 'Failed to get results',
+    maxPagesInvalid: 'Max pages must be a whole number of at least 1',
     genericError: 'An error occurred',
     footer: (version: string) => `SEO Prism v${version}`,
     backendUnreachable: (url: string) =>

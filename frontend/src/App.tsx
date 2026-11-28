@@ -55,6 +55,12 @@ function App() {
     const target = normalizeUrl(url)
     if (!target) return
 
+    const trimmedMaxPages = maxPages.trim()
+    if (trimmedMaxPages && (!/^\d+$/.test(trimmedMaxPages) || Number(trimmedMaxPages) < 1)) {
+      setError(t.app.maxPagesInvalid)
+      return
+    }
+
     setUrl(target)
     const seq = ++requestSeq.current
     setLoading(true)
@@ -68,8 +74,7 @@ function App() {
       // Optional controls are only sent when the user actually set them:
       // absent keys keep the backend defaults (no page cap, SEO-Prism UA).
       const body: Record<string, unknown> = { url: target }
-      const maxPagesValue = Number.parseInt(maxPages, 10)
-      if (maxPages.trim() && maxPagesValue >= 1) body.max_pages = maxPagesValue
+      if (trimmedMaxPages) body.max_pages = Number(trimmedMaxPages)
       if (userAgent === 'custom') {
         if (customUserAgent.trim()) body.user_agent = customUserAgent.trim()
       } else if (userAgent !== 'seo-prism') {
@@ -215,7 +220,7 @@ function App() {
                 <FontAwesomeIcon icon={faTriangleExclamation} className="mt-0.5 shrink-0 text-warning-300" aria-hidden="true" />
                 <span>
                   {t.app.crawlIncomplete(
-                    results.scan.crawl_status.unvisited_urls,
+                    results.scan.crawl_status.unvisited_urls ?? 0,
                     (results.scan.crawl_status.rate_limited_hosts || []).join(', '),
                   )}
                 </span>
