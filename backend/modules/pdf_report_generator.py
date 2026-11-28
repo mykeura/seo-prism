@@ -412,6 +412,7 @@ class SEOReportPDFGenerator:
     def _severity_label(self, severity: str) -> str:
         """Translate a severity value ('high'/'medium'/'low')."""
         mapping = {
+            'info': get_translation(self._lang, 'severity_info'),
             'high': get_translation(self._lang, 'severity_high'),
             'medium': get_translation(self._lang, 'severity_medium'),
             'low': get_translation(self._lang, 'severity_low'),

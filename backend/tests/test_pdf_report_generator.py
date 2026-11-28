@@ -347,3 +347,27 @@ class TestTranslateDescription:
             assert 'Missing or empty' not in text
             assert 'Broken anchor' not in text
             assert 'The page contains' not in text
+
+
+class TestSeverityInfoLabel:
+    def test_info_label_translated(self):
+        generator = SEOReportPDFGenerator()
+        generator._lang = 'es'
+        assert generator._severity_label('info') == 'Informativa'
+        generator._lang = 'en'
+        assert generator._severity_label('info') == 'Info'
+
+
+class TestHostUnreachableDescriptions:
+    @pytest.mark.parametrize('description,expected', [
+        ('Broken anchor (host unreachable)', 'Enlace roto (host inalcanzable)'),
+        ('Broken link (host unreachable)', 'Enlace roto (host inalcanzable)'),
+        ('Broken image (host unreachable)', 'Imagen rota (host inalcanzable)'),
+        ('Broken script (host unreachable)', 'Script roto (host inalcanzable)'),
+        ('Broken stylesheet (host unreachable)',
+         'Hoja de estilos rota (host inalcanzable)'),
+        ('Broken resource (host unreachable)',
+         'Recurso roto (host inalcanzable)'),
+    ])
+    def test_host_unreachable_translated_es(self, description, expected):
+        assert translate_description('es', description) == expected
