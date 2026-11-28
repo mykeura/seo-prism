@@ -412,3 +412,64 @@ class TestTrippedHostUnreachable:
     def test_sms_link_is_ignored(self):
         module = BrokenLinksModule(None)
         assert module._should_ignore_url('sms:786-973-3380') is True
+
+
+class TestRateLimitedHostsMatching:
+    """rate_limited_hosts entries are URL origins; IPv6 literals, implicit
+    ports and malformed entries must not break or weaken the matching."""
+
+    def test_format_host_key_brackets_ipv6(self):
+        from core.robots import format_host_key
+        assert format_host_key(('http', '::1', 80)) == 'http://[::1]:80'
+        assert format_host_key(('https', 'example.com', 443)) == \
+            'https://example.com:443'
+
+    @staticmethod
+    def _pages_with_dead_resource(resource_url):
+        return [
+            {
+                'url': 'https://example.com',
+                'status': 200,
+                'html': '<html><body>Content</body></html>',
+                'resources': [{'url': resource_url, 'type': 'anchor'}],
+            },
+            {
+                'url': resource_url,
+                'status': 0,
+                'html': None,
+                'resources': [],
+                'error': 'Connection refused',
+            },
+        ]
+
+    def test_ipv6_tripped_host_marks_unverifiable(
+            self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+        pages = self._pages_with_dead_resource('http://[::1]/gone')
+
+        issues = module.analyze(
+            sample_scan_id, pages,
+            crawl_status={'rate_limited_hosts': ['http://[::1]:80']})
+
+        assert not [i for i in issues if 'gone' in i['url']]
+
+    def test_implicit_port_tripped_host_matches(
+            self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+        pages = self._pages_with_dead_resource('https://example.com/gone')
+
+        issues = module.analyze(
+            sample_scan_id, pages,
+            crawl_status={'rate_limited_hosts': ['https://example.com']})
+
+        assert not [i for i in issues if 'gone' in i['url']]
+
+    def test_malformed_entry_does_not_crash(self, temp_db, sample_scan_id):
+        module = BrokenLinksModule(temp_db)
+        pages = self._pages_with_dead_resource('https://example.com/gone')
+
+        issues = module.analyze(
+            sample_scan_id, pages,
+            crawl_status={'rate_limited_hosts': ['http://::1:80']})
+
+        assert [i for i in issues if 'gone' in i['url']]

@@ -475,3 +475,37 @@ class TestRateLimitedRoot:
 
         with pytest.raises(ScanTargetUnreachable, match='rate-limiting'):
             ensure_target_was_crawled(pages, 'http://site.test/', set())
+
+
+class TestMidRetryTrip:
+    def test_tripped_mid_retry_yields_rate_limited_not_closed_response(
+            self, site, monkeypatch):
+        """A host tripped by another in-flight request while this one slept
+        must end the retry loop with (None, True): yielding the already
+        closed response surfaced as status 0 'Connection closed'."""
+        base, server = site
+        server.plan[('GET', '/page')] = [
+            (429, {'Retry-After': '1', 'Content-Type': 'text/html'})]
+
+        real_sleep = asyncio.sleep
+        sleeps = []
+
+        async def fake_sleep(delay, *args, **kwargs):
+            sleeps.append(delay)
+            if len(sleeps) == 1:
+                crawler.rate_limit_tripped_hosts.add(host_key(base))
+            await real_sleep(0)
+
+        monkeypatch.setattr(asyncio, 'sleep', fake_sleep)
+
+        async def run():
+            nonlocal crawler
+            async with Crawler(base, ignore_robots=True) as crawler:
+                return await crawler._fetch_page(f'{base}/page')
+
+        crawler = None
+        result = asyncio.run(run())
+
+        assert result is not None
+        assert result['status'] == 429
+        assert result['rate_limited'] is True

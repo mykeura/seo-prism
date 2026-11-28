@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 from core.crawler import Crawler
 from core.issues import count_actionable_issues
 from core.net_guard import NetworkGuard
+from core.robots import format_host_key
 from core.url_utils import normalize_url
 from core.user_agents import resolve_user_agent
 from database import Database
@@ -264,8 +265,7 @@ async def run_scan_pipeline(db: Database, url: str,
         'stopped_reason': ('rate_limited'
                            if crawler.rate_limit_tripped_hosts else None),
         'rate_limited_hosts': sorted(
-            f'{scheme}://{host}:{port}'
-            for scheme, host, port in crawler.rate_limit_tripped_hosts),
+            format_host_key(key) for key in crawler.rate_limit_tripped_hosts),
         'unvisited_urls': len(crawler.unvisited_due_to_rate_limit),
     }
 

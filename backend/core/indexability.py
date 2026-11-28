@@ -9,7 +9,8 @@ canonicalised page is not a candidate for ranking, so flagging its title
 or H1 as a duplicate is noise.
 """
 
-from typing import Dict
+import re
+from typing import Dict, Optional
 from urllib.parse import urljoin
 
 from core.soup import soup_for
@@ -18,7 +19,51 @@ from modules.canonical_tags import CanonicalTagsModule
 from modules.meta_robots import collect_robots_directives
 
 
-def is_indexable(page: Dict) -> bool:
+# X-Robots-Tag directives that take a parameter: their 'name: value'
+# shape must not be mistaken for a bot-scoped 'botname: directives' line.
+_DIRECTIVES_WITH_VALUE = frozenset({
+    'unavailable_after', 'max-snippet', 'max-image-preview',
+    'max-video-preview'})
+
+_AGENT_PREFIX_RE = re.compile(r'^([A-Za-z0-9_*-]+)\s*:\s*(.*)$')
+
+
+def _x_robots_directives(raw_value, product_token: Optional[str] = None) -> set:
+    """Directive names from an X-Robots-Tag value, honouring bot scoping.
+
+    Multiple header lines arrive '\n'-separated (or as a list); a line
+    may be scoped to one bot ('googlebot: noindex'), in which case it
+    applies only to that bot, '*' or this product's own token.
+    """
+    applicable = {'*', 'googlebot'}
+    if product_token:
+        applicable.add(product_token.lower())
+    directives = set()
+    lines = raw_value.splitlines() if isinstance(raw_value, str) else raw_value
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        match = _AGENT_PREFIX_RE.match(line)
+        if match and match.group(1).lower() not in _DIRECTIVES_WITH_VALUE:
+            if match.group(1).lower() not in applicable:
+                continue
+            text = match.group(2)
+        else:
+            text = line
+        for clause in text.split(','):
+            clause = clause.strip()
+            if not clause:
+                continue
+            name = clause.split(':', 1)[0]
+            for token in name.split():
+                token = token.strip().lower()
+                if token:
+                    directives.add(token)
+    return directives
+
+
+def is_indexable(page: Dict, product_token: Optional[str] = None) -> bool:
     """True when `page` can be indexed by a search engine.
 
     The Screaming Frog definition this mirrors: an HTML page answering a
@@ -34,9 +79,9 @@ def is_indexable(page: Dict) -> bool:
 
     headers = page.get('headers') or {}
     x_robots = headers.get('x-robots-tag', '')
-    x_tokens = {token.strip().lower()
-                for token in x_robots.replace(',', ' ').split()
-                if token.strip()}
+    if isinstance(x_robots, (list, tuple)):
+        x_robots = '\n'.join(x_robots)
+    x_tokens = _x_robots_directives(x_robots, product_token)
     if x_tokens & {'noindex', 'none'}:
         return False
 

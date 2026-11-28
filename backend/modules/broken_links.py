@@ -145,9 +145,10 @@ class BrokenLinksModule:
         # the URL is broken — treat them as unverifiable like the 429s.
         tripped_hosts: Set[tuple] = set()
         for entry in (crawl_status or {}).get('rate_limited_hosts') or []:
-            parsed = urlparse(entry)
-            tripped_hosts.add(
-                (parsed.scheme, (parsed.hostname or '').lower(), parsed.port))
+            try:
+                tripped_hosts.add(host_key(entry))
+            except (ValueError, AttributeError):
+                continue
 
         all_resources = []
         for page in crawled_pages:

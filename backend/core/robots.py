@@ -57,6 +57,13 @@ def host_key(url: str) -> HostKey:
     return (parsed.scheme, (parsed.hostname or '').lower(), port)
 
 
+def format_host_key(key: HostKey) -> str:
+    """Format a HostKey as a valid URL origin (bracketing IPv6 literals)."""
+    scheme, hostname, port = key
+    host = f'[{hostname}]' if ':' in hostname else hostname
+    return f'{scheme}://{host}:{port}'
+
+
 def _robots_url(key: HostKey) -> str:
     scheme, hostname, port = key
     host = f'[{hostname}]' if ':' in hostname else hostname

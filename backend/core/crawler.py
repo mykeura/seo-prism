@@ -396,22 +396,20 @@ class Crawler:
         `limited` is True when the final response is still 429 or 503 after
         exhausting the retries: the URL could not be verified, which is not
         the same thing as broken. When the host trips mid-retry the loop
-        stops early and yields (last_response_or_None, True).
+        stops early and yields (None, True).
         """
         key: Optional[HostKey] = None
         try:
             key = host_key(url)
         except ValueError:
             pass
-        last_response = None
         for attempt in range(_MAX_RATE_LIMIT_RETRIES + 1):
             if key is not None and key in self.rate_limit_tripped_hosts:
                 # Tripped while we slept: stop hammering the host. The
                 # caller must tolerate response=None.
-                yield last_response, True
+                yield None, True
                 return
             async with opener() as response:
-                last_response = response
                 if (response.status not in _RATE_LIMIT_STATUSES
                         or attempt >= _MAX_RATE_LIMIT_RETRIES):
                     limited = response.status in _RATE_LIMIT_STATUSES
@@ -725,7 +723,9 @@ class Crawler:
                     # phases. Analysis modules read the in-memory list; the
                     # DB simply ignores the extra key.
                     'headers': {
-                        name: response.headers[name]
+                        name: '\n'.join(response.headers.getall(name))
+                        if hasattr(response.headers, 'getall')
+                        else response.headers[name]
                         for name in _STORED_RESPONSE_HEADERS
                         if name in response.headers
                     },
