@@ -221,3 +221,17 @@ def test_seo_scan_forwards_and_validates_user_agent(monkeypatch):
     result = asyncio.run(
         mcp_server.seo_scan('http://127.0.0.1:1', user_agent='bad\nagent'))
     assert 'error' in result
+
+
+def test_seo_scan_unexpected_exception_returns_generic_error(monkeypatch):
+    async def exploding_pipeline(db, url, max_pages, ignore_robots, guard=None,
+                                 user_agent=None):
+        raise RuntimeError('database connection string secret-details')
+
+    monkeypatch.setattr(mcp_server, 'Database', lambda *a, **k: _FakeDB())
+    monkeypatch.setattr(mcp_server, 'run_scan_pipeline', exploding_pipeline)
+
+    result = asyncio.run(mcp_server.seo_scan('http://127.0.0.1:1'))
+
+    assert result == {'error': 'Internal error during scan'}
+    assert 'secret-details' not in json.dumps(result)

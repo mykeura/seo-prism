@@ -254,21 +254,28 @@ class StandardFilesModule:
             it does not (404/410 or a 200 SPA shell), None when the check
             was inconclusive (429/5xx/network/timeout)
         """
-        saw_missing = False
-        for request in (session.head, session.get):
-            try:
-                async with request(url, headers=self._headers,
+        try:
+            async with session.head(url, headers=self._headers,
+                                    timeout=aiohttp.ClientTimeout(total=10),
+                                    allow_redirects=True) as response:
+                if (response.status == 200
+                        and not self._is_html_shell(response)):
+                    return True
+        except Exception:
+            pass
+        try:
+            async with session.get(url, headers=self._headers,
                                    timeout=aiohttp.ClientTimeout(total=10),
                                    allow_redirects=True) as response:
-                    if (response.status == 200
-                            and not self._is_html_shell(response)):
-                        return True
-                    if (response.status in self._MISSING_STATUSES
-                            or response.status == 200):
-                        saw_missing = True
-            except Exception:
-                pass
-        return False if saw_missing else None
+                if (response.status == 200
+                        and not self._is_html_shell(response)):
+                    return True
+                if (response.status in self._MISSING_STATUSES
+                        or response.status == 200):
+                    return False
+                return None
+        except Exception:
+            return None
 
     @staticmethod
     def _is_html_shell(response) -> bool:

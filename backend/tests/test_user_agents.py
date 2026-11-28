@@ -43,6 +43,7 @@ class TestResolveUserAgent:
         assert resolved.product_token is None
 
     @pytest.mark.parametrize('value', ['', '   ', 'a\nb', 'a\rb',
+                                       'a\x7fb', 'Bot/1.0 café',
                                        'x' * 513])
     def test_invalid_values_raise(self, value):
         with pytest.raises(ValueError):

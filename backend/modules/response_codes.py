@@ -146,7 +146,7 @@ class ResponseCodesModule:
             for page in crawled_pages:
                 for resource in page.get('resources') or []:
                     resource_url = resource.get('url', '')
-                    if not resource_url.startswith('http://'):
+                    if not resource_url.lower().startswith('http://'):
                         continue
                     try:
                         parsed = urlparse(resource_url)

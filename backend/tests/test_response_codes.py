@@ -152,3 +152,19 @@ class TestInsecureHttpLink:
 
         assert not [i for i in issues
                     if i['issue_type'] == 'insecure_http_link']
+
+
+class TestInsecureHttpLinkCaseInsensitive:
+    def test_uppercase_scheme_still_detected(self, temp_db, sample_scan_id):
+        module = ResponseCodesModule(temp_db)
+
+        pages = [
+            _linking_page('https://example.com', ('HTTP://example.com/page',)),
+        ]
+
+        issues = module.analyze(sample_scan_id, pages, 'https://example.com')
+
+        insecure = [i for i in issues
+                    if i['issue_type'] == 'insecure_http_link']
+        assert len(insecure) == 1
+        assert insecure[0]['url'] == 'HTTP://example.com/page'

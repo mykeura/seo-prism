@@ -9,6 +9,7 @@ Usage:
 """
 
 import argparse
+import logging
 import sys
 from typing import Any, Callable
 
@@ -22,6 +23,8 @@ from core.user_agents import resolve_user_agent
 from database import Database
 from limits import get_max_pages_limit
 from version import __version__
+
+logger = logging.getLogger(__name__)
 
 # CLI defaults for the streamable-http transport.
 _DEFAULT_HOST = "127.0.0.1"
@@ -85,6 +88,9 @@ def build_server() -> tuple[MCPServer, Callable[..., Any]]:
             )
         except ScanError as exc:
             return {"error": str(exc)}
+        except Exception:
+            logger.exception("Unexpected error during MCP scan of %s", url)
+            return {"error": "Internal error during scan"}
         finally:
             db.close()
 

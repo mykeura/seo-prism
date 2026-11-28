@@ -80,6 +80,6 @@ def resolve_user_agent(value: Optional[str]) -> ResolvedUserAgent:
     if len(stripped) > _MAX_CUSTOM_UA_LENGTH:
         raise ValueError(
             f'user agent must be at most {_MAX_CUSTOM_UA_LENGTH} characters')
-    if re.search(r'[\r\n\x00-\x1f]', stripped):
-        raise ValueError('user agent must not contain control characters')
+    if re.search(r'[^\x20-\x7e]', stripped):
+        raise ValueError('user agent must contain only printable ASCII characters')
     return ResolvedUserAgent(stripped, None)

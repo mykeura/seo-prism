@@ -211,3 +211,45 @@ class TestMissingMeansDefinitive404:
         types = _types(issues)
         assert not [t for t in types if t.startswith('missing_')]
         assert not [t for t in types if t.endswith('_found')]
+
+
+class _HeadMissingGetThrottledHandler(http.server.BaseHTTPRequestHandler):
+    """HEAD answers 404 for everything; GET answers 429.
+
+    A HEAD 404 is not proof the file is missing (many servers do not
+    implement HEAD properly), and a throttled GET is inconclusive — no
+    missing_* finding may be fabricated from that combination.
+    """
+
+    def do_HEAD(self):
+        self.send_response(404)
+        self.end_headers()
+
+    def do_GET(self):
+        self.send_response(429)
+        self.send_header('Retry-After', '60')
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def throttled_site():
+    server = http.server.ThreadingHTTPServer(
+        ('127.0.0.1', 0), _HeadMissingGetThrottledHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f'http://127.0.0.1:{server.server_address[1]}'
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_head_missing_get_throttled_reports_no_missing_issues(throttled_site):
+    issues, _ = _run_analyze(throttled_site)
+    types = _types(issues)
+
+    assert not [t for t in types if t.startswith('missing_')]
