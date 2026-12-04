@@ -1,5 +1,3 @@
-minimumReleaseAgeExclude:
-  - source-map-js@1.2.4
 overrides:
   # Hard block: TypeScript 7 is not allowed in this project (breaking/native-port toolchain).
   # Keeps pnpm from resolving typescript@^7 as a direct or transitive dependency.
