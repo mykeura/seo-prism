@@ -82,7 +82,13 @@ class HreflangModule:
             List of hreflang issues found
         """
         issues = []
-        
+        # Build the site-wide return-link index once, including crawled HTML
+        # targets with no hreflang tags (their missing return links matter).
+        # Keep the extracted annotations for the second pass instead of
+        # traversing every other page again for each individual page.
+        url_to_hreflang: Dict[str, Dict[str, str]] = {}
+        page_entries = []
+
         for page in pages:
             if not page.get('html'):
                 continue
@@ -93,8 +99,9 @@ class HreflangModule:
             hreflang_links = soup.find_all('link', attrs={'rel': lambda v: _rel_is(v, 'alternate'), 'hreflang': True})
             
             if not hreflang_links:
+                url_to_hreflang[normalize_url(url)] = {}
                 continue
-            
+
             hreflang_data = []
             invalid_hreflangs = []
             for link in hreflang_links:
@@ -123,6 +130,13 @@ class HreflangModule:
                     'href': resolved_href
                 })
 
+            url_to_hreflang[normalize_url(url)] = {
+                data['hreflang']: normalize_url(data['href'])
+                for data in hreflang_data
+            }
+            page_entries.append((url, soup, hreflang_data, invalid_hreflangs))
+
+        for url, soup, hreflang_data, invalid_hreflangs in page_entries:
             # A tag whose href is unusable cannot satisfy a self-reference;
             # only ask for one when at least one annotation is resolvable.
             if hreflang_data:
@@ -132,7 +146,7 @@ class HreflangModule:
             # Invalid hrefs must not hide an invalid language code.
             issues.extend(self._check_invalid_codes(
                 url, hreflang_data + invalid_hreflangs))
-            issues.extend(self._check_return_links(url, hreflang_data, pages))
+            issues.extend(self._check_return_links(url, hreflang_data, url_to_hreflang))
             issues.extend(self._check_missing_canonical(url, soup))
         
         for issue in issues:
@@ -261,49 +275,21 @@ class HreflangModule:
         
         return issues
     
-    def _check_return_links(self, url: str, hreflang_data: List[Dict], pages: List[Dict]) -> List[Dict]:
+    def _check_return_links(self, url: str, hreflang_data: List[Dict],
+                            url_to_hreflang: Dict[str, Dict[str, str]]) -> List[Dict]:
         """
         Check if hreflang links are bidirectional (return links).
         
         Args:
             url: Current page URL
             hreflang_data: List of hreflang tags
-            pages: List of all pages
+            url_to_hreflang: Site-wide map of page URLs to language/URL pairs
         
         Returns:
             List of issues
         """
         issues = []
         
-        url_to_hreflang = {}
-        for page in pages:
-            if not page.get('html'):
-                continue
-            
-            soup = soup_for(page)
-            hreflang_links = soup.find_all('link', attrs={'rel': lambda v: _rel_is(v, 'alternate'), 'hreflang': True})
-            
-            page_hreflangs = {}
-            page_base = page.get('base_url') or page['url']
-            for link in hreflang_links:
-                # Lowercased like the caller's hreflang_data so differing
-                # case across pages still resolves the same annotation.
-                hreflang_value = link.get('hreflang', '').strip().lower()
-                href_value = link.get('href', '').strip()
-                if hreflang_value and href_value:
-                    try:
-                        # Resolved against the target page's own base: its
-                        # return link may be relative while this page's
-                        # was not.
-                        page_hreflangs[hreflang_value] = urljoin(page_base, href_value)
-                    except ValueError:
-                        # Malformed href (e.g. a broken IPv6 literal):
-                        # leave the code unmapped so the return-link check
-                        # reports it missing instead of crashing the scan.
-                        continue
-            
-            url_to_hreflang[normalize_url(page['url'])] = page_hreflangs
-
         current_url = normalize_url(url)
         self_codes = {
             data['hreflang'].lower()
@@ -333,7 +319,7 @@ class HreflangModule:
             # for an applicable code must actually point back at this page.
             if not any(
                     code in target_hreflangs
-                    and normalize_url(target_hreflangs[code]) == current_url
+                    and target_hreflangs[code] == current_url
                     for code in current_codes):
                 issues.append({
                     'issue_type': 'hreflang_missing_return_link',

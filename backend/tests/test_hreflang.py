@@ -360,3 +360,50 @@ def test_x_default_only_selector_can_receive_a_valid_return_link(temp_db, sample
         _localized_page(en, [('en', en), ('x-default', selector)]),
     ]
     assert _return_issues(temp_db, sample_scan_id, pages) == []
+
+
+
+@pytest.mark.parametrize('site_size', [40, 80, 160])
+def test_hreflang_index_traverses_each_html_page_once(
+        temp_db, sample_scan_id, monkeypatch, site_size):
+    from modules import hreflang
+    original = hreflang.soup_for
+    calls = []
+
+    def track(page):
+        calls.append(page['url'])
+        return original(page)
+
+    monkeypatch.setattr(hreflang, 'soup_for', track)
+    pages = []
+    for i in range(site_size):
+        url = f'https://example.com/{i}/'
+        neighbor = f'https://example.com/{i ^ 1}/'
+        code, other = ('en', 'es') if i % 2 == 0 else ('es', 'en')
+        pages.append(_localized_page(
+            url, [(code, url), (other, neighbor), ('x-default', url)]))
+    issues = HreflangModule(temp_db).analyze(sample_scan_id, pages)
+    assert issues == []
+    assert len(calls) == site_size
+    assert set(calls) == {page['url'] for page in pages}
+
+
+def test_index_keeps_targets_without_tags_and_uses_target_effective_base(
+        temp_db, sample_scan_id):
+    en = 'https://example.com/en/'
+    es = 'https://example.com/es/'
+    source = _localized_page(en, [('en', en), ('es', es)])
+    missing = {'url': es, 'html': '<html><head><title>Spanish</title></head></html>'}
+    module = HreflangModule(temp_db)
+    first = [i for i in module.analyze(sample_scan_id, [source, missing])
+             if i['issue_type'] == 'hreflang_missing_return_link']
+    assert len(first) == 1
+    assert first[0]['url'] == en
+
+    # The same module object must rebuild its index per scan. Resolve the
+    # target's relative return annotation against its own effective base.
+    translated = _localized_page(es, [('es', './'), ('EN', '../en/')])
+    translated['base_url'] = es
+    second = [i for i in module.analyze(sample_scan_id, [source, translated])
+              if i['issue_type'] == 'hreflang_missing_return_link']
+    assert second == []
