@@ -47,6 +47,7 @@ def _run_analyze(base_url):
     scan_id = db.create_scan(base_url)
     module = StandardFilesModule(db)
     issues = asyncio.run(module.analyze(scan_id, base_url))
+    db.update_scan_totals(scan_id, 1, len(issues))
     stored = db.get_scan_results(scan_id)['issues']
     db.close()
     return issues, stored

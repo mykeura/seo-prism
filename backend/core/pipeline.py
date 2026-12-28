@@ -275,12 +275,13 @@ async def run_scan_pipeline(db: Database, url: str,
         crawled_pages, url, crawler.robots_skipped_urls,
         robots_server_error_status=crawler.robots_server_error_status)
 
-    scan_id = db.create_scan(url)
-
     # A 404 page is not a page of the site: drop its content before it is
     # stored, analysed or counted (see discard_error_page_content).
     discard_error_page_content(crawled_pages)
 
+    # This record remains invisible to result/history readers until the
+    # final totals and publication marker commit together.
+    scan_id = db.create_scan(url)
     completed = False
     cancel = threading.Event()
     try:
@@ -310,6 +311,7 @@ async def run_scan_pipeline(db: Database, url: str,
 
         total_issues = count_actionable_issues(issues)
         info_notices = len(issues) - total_issues
+        seo_grade = SEOGradeCalculator().calculate_grade(html_page_count, issues)
         db.update_scan_totals(scan_id, html_page_count, total_issues)
         completed = True
     finally:
@@ -319,8 +321,6 @@ async def run_scan_pipeline(db: Database, url: str,
         # an `except Exception` handler.
         if not completed:
             db.delete_scan(scan_id)
-
-    seo_grade = SEOGradeCalculator().calculate_grade(html_page_count, issues)
 
     return {
         'scan_id': scan_id,

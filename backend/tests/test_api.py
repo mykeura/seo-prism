@@ -356,6 +356,7 @@ def test_scans_lists_created_scan_with_exact_contract(db_client):
 def test_scan_dates_are_utc_with_offset_including_legacy_rows(db_client):
     http, db = db_client
     scan_id = db.create_scan('https://legacy.example.com')
+    db.update_scan_totals(scan_id, 1, 0)
     # Rows written by older versions stored a naive local timestamp.
     db.conn.execute(
         'UPDATE scans SET timestamp = ? WHERE id = ?',

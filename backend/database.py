@@ -90,16 +90,32 @@ class Database:
                 timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
                 total_pages INTEGER DEFAULT 0,
                 total_issues INTEGER DEFAULT 0,
-                crawl_status TEXT
+                crawl_status TEXT,
+                analysis_complete INTEGER NOT NULL DEFAULT 0
             )
         ''')
 
-        # Databases created before crawl_status existed need the column
-        # added in place; there is no migration runner in this project.
-        columns = {row[1] for row in
-                   cursor.execute('PRAGMA table_info(scans)')}
-        if 'crawl_status' not in columns:
-            cursor.execute('ALTER TABLE scans ADD COLUMN crawl_status TEXT')
+        # Add missing columns in place, serializing migrations across
+        # connections and rechecking the schema after taking the writer lock.
+        columns = {row[1] for row in cursor.execute('PRAGMA table_info(scans)')}
+        if not {'crawl_status', 'analysis_complete'}.issubset(columns):
+            cursor.execute('BEGIN IMMEDIATE')
+            try:
+                columns = {row[1] for row in cursor.execute('PRAGMA table_info(scans)')}
+                if 'crawl_status' not in columns:
+                    cursor.execute('ALTER TABLE scans ADD COLUMN crawl_status TEXT')
+                if 'analysis_complete' not in columns:
+                    # Legacy successful scans have at least one HTML page.
+                    # Rows with zero pages never reached final publication.
+                    # Keep them on disk, but do not surface phantom reports.
+                    cursor.execute('ALTER TABLE scans ADD COLUMN '
+                                   'analysis_complete INTEGER NOT NULL DEFAULT 0')
+                    cursor.execute('UPDATE scans SET analysis_complete = 1 '
+                                   'WHERE total_pages > 0')
+                self.conn.commit()
+            except BaseException:
+                self.conn.rollback()
+                raise
         
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS pages (
@@ -139,7 +155,7 @@ class Database:
     
     def create_scan(self, url: str) -> int:
         """
-        Create a new scan record.
+        Create an unpublished scan record; readers only see finalized scans.
         
         Args:
             url: Target URL being scanned
@@ -149,7 +165,7 @@ class Database:
         """
         cursor = self.conn.cursor()
         cursor.execute(
-            'INSERT INTO scans (url, timestamp) VALUES (?, ?)',
+            'INSERT INTO scans (url, timestamp, analysis_complete) VALUES (?, ?, 0)',
             (url, datetime.now(timezone.utc).isoformat())
         )
         self.conn.commit()
@@ -257,7 +273,7 @@ class Database:
 
     def update_scan_totals(self, scan_id: int, total_pages: int, total_issues: int):
         """
-        Update scan totals.
+        Atomically publish the scan with its final totals.
         
         Args:
             scan_id: Scan ID
@@ -266,7 +282,7 @@ class Database:
         """
         cursor = self.conn.cursor()
         cursor.execute(
-            'UPDATE scans SET total_pages = ?, total_issues = ? WHERE id = ?',
+            'UPDATE scans SET total_pages = ?, total_issues = ?, analysis_complete = 1 WHERE id = ?',
             (total_pages, total_issues, scan_id)
         )
         self.conn.commit()
@@ -297,7 +313,7 @@ class Database:
         """
         cursor = self.conn.cursor()
         
-        cursor.execute('SELECT * FROM scans WHERE id = ?', (scan_id,))
+        cursor.execute('SELECT * FROM scans WHERE id = ? AND analysis_complete = 1', (scan_id,))
         scan = cursor.fetchone()
         
         if not scan:
@@ -318,6 +334,8 @@ class Database:
         pages = [dict(row) for row in cursor.fetchall()]
 
         scan_dict = dict(scan)
+        # Internal publication state is not part of the public result schema.
+        scan_dict.pop('analysis_complete', None)
         if 'timestamp' in scan_dict:
             scan_dict['timestamp'] = _iso_utc(scan_dict['timestamp'])
         # The column stores JSON text; the API/frontend want the object.
@@ -347,7 +365,7 @@ class Database:
             Dictionary with scan results or None
         """
         cursor = self.conn.cursor()
-        cursor.execute('SELECT id FROM scans ORDER BY id DESC LIMIT 1')
+        cursor.execute('SELECT id FROM scans WHERE analysis_complete = 1 ORDER BY id DESC LIMIT 1')
         result = cursor.fetchone()
         
         if result:
@@ -375,7 +393,7 @@ class Database:
             # id order (insertion order) rather than timestamp: rows written
             # before the UTC change hold a naive local timestamp, so string
             # comparison across the two formats is not chronological.
-            'FROM scans ORDER BY id DESC LIMIT ?',
+            'FROM scans WHERE analysis_complete = 1 ORDER BY id DESC LIMIT ?',
             (limit,)
         )
         rows = cursor.fetchall()

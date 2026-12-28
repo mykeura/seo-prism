@@ -392,6 +392,7 @@ class TestCanonicalTagsPersistence:
 
         module = CanonicalTagsModule(db)
         returned = module.analyze(scan_id, crawled_pages)
+        db.update_scan_totals(scan_id, len(crawled_pages), len(returned))
         stored = db.get_scan_results(scan_id)['issues']
 
         assert len(returned) == 2

@@ -457,6 +457,7 @@ class TestMetaLengthModule:
         module = MetaLengthModule(temp_db)
         issues = module.analyze(sample_scan_id, crawled_pages)
         
+        temp_db.update_scan_totals(sample_scan_id, len(crawled_pages), len(issues))
         results = temp_db.get_scan_results(sample_scan_id)
         db_issues = results['issues']
         
