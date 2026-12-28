@@ -181,3 +181,34 @@ class TestImageAltTextModule:
         
         assert all(issue['severity'] == 'medium' for issue in missing_issues)
         assert all(issue['severity'] == 'low' for issue in short_issues)
+
+
+@pytest.mark.parametrize('decorative', [
+    'role="presentation"',
+    'role="none"',
+    'role="PRESENTATION"',
+    'aria-hidden="true"',
+])
+def test_explicit_decorative_images_with_empty_alt_are_not_penalized(
+        temp_db, sample_scan_id, decorative):
+    page = {'url': 'https://example.com', 'html':
+            f'<html><body><img src="ornament.svg" alt="" {decorative}></body></html>'}
+    assert ImageAltTextModule(temp_db).analyze(sample_scan_id, [page]) == []
+    assert temp_db.conn.execute('SELECT COUNT(*) FROM issues WHERE scan_id = ?',
+                                (sample_scan_id,)).fetchone()[0] == 0
+
+
+def test_meaningful_or_unspecified_images_still_get_missing_alt_findings(
+        temp_db, sample_scan_id):
+    html = """<html><body>
+      <img src="missing.svg" role="presentation">
+      <img src="unmarked.jpg" alt="">
+      <img src="content.jpg" alt="" role="img" aria-hidden="false">
+      <img src="short.jpg" alt="abc">
+      <img src="decorative.svg" alt="" role="presentation">
+    </body></html>"""
+    issues = ImageAltTextModule(temp_db).analyze(
+        sample_scan_id, [{'url': 'https://example.com', 'html': html}])
+    assert [issue['issue_type'] for issue in issues] == [
+        'missing_alt_text', 'missing_alt_text', 'missing_alt_text', 'short_alt_text']
+    assert all('decorative.svg' not in issue['description'] for issue in issues)
