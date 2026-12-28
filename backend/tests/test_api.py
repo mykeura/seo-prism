@@ -6,7 +6,9 @@ Tests for the HTTP API guards: optional max_pages limit, optional API key,
 opt-in private-target guard, health endpoint, scan history and error
 sanitization.
 """
+import importlib.util
 import re
+import sys
 from datetime import datetime, timezone
 
 import pytest
@@ -458,3 +460,47 @@ def test_scan_rejects_invalid_user_agent(client, bad):
     resp = http.post('/scan', json={'url': 'http://localhost:3000',
                                     'user_agent': bad})
     assert resp.status_code == 422
+
+
+def _client_for_static_dir(monkeypatch, directory):
+    """Load an independent app so the import-time static config is isolated."""
+    if directory is None:
+        monkeypatch.delenv('SEO_PRISM_STATIC_DIR', raising=False)
+    else:
+        monkeypatch.setenv('SEO_PRISM_STATIC_DIR', str(directory))
+    spec = importlib.util.spec_from_file_location('api._static_test', main.__file__)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return TestClient(module.app)
+
+
+def test_bundled_panel_owns_root_and_api_routes_remain_reachable(monkeypatch, tmp_path):
+    (tmp_path / 'index.html').write_text('<html><body>Bundled SEO Prism panel</body></html>')
+    (tmp_path / 'asset.js').write_text('console.log("panel")')
+    monkeypatch.setenv('SEO_PRISM_API_KEY', 'test-key')
+    with _client_for_static_dir(monkeypatch, tmp_path) as http:
+        root_response = http.get('/')
+        assert root_response.status_code == 200
+        assert root_response.headers['content-type'].startswith('text/html')
+        assert 'Bundled SEO Prism panel' in root_response.text
+        assert http.get('/asset.js').status_code == 200
+        assert http.get('/health').json()['status'] == 'ok'
+        assert http.get('/api').status_code == 401
+        assert http.get('/scans').status_code == 401
+        assert http.post('/scan', json={'url': 'http://127.0.0.1'}).status_code == 401
+        api_info = http.get('/api', headers={'X-API-Key': 'test-key'})
+        assert api_info.status_code == 200
+        assert api_info.json()['message'] == 'SEO Prism API'
+
+
+@pytest.mark.parametrize('invalid_directory', [False, True])
+def test_api_only_mode_preserves_the_json_root(monkeypatch, tmp_path, invalid_directory):
+    directory = tmp_path / 'missing' if invalid_directory else None
+    monkeypatch.setenv('SEO_PRISM_API_KEY', 'test-key')
+    with _client_for_static_dir(monkeypatch, directory) as http:
+        for path in ('/', '/api'):
+            assert http.get(path).status_code == 401
+            response = http.get(path, headers={'X-API-Key': 'test-key'})
+            assert response.status_code == 200
+            assert response.json()['message'] == 'SEO Prism API'

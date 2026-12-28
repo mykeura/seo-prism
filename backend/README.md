@@ -26,8 +26,10 @@ pip install -r requirements.txt
 python -m api.main
 ```
 
-Serves `http://localhost:8000` with `GET /`, `POST /scan`,
+Serves `http://localhost:8000` with `GET /api`, `POST /scan`,
 `GET /scans`, `GET /results`, `GET /results/{scan_id}` and `GET /health`.
+`GET /` serves API information in API-only mode or the compiled web panel
+when `SEO_PRISM_STATIC_DIR` points to an existing directory.
 Scan history is stored in a SQLite file (`scans.db`, created relative to the
 working directory); timestamps are written in UTC with an explicit offset and
 legacy naive rows are converted on read.

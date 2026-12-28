@@ -133,9 +133,9 @@ async def health():
     return {"status": "ok", "version": __version__}
 
 
-@app.get("/", dependencies=[Depends(require_api_key)])
+@app.get("/api", dependencies=[Depends(require_api_key)])
 async def root():
-    """Root endpoint."""
+    """API information, available in both standalone and bundled modes."""
     return {
         "message": "SEO Prism API",
         "version": __version__,
@@ -316,14 +316,18 @@ async def list_scans(limit: int = 50):
 # Static serving for container deployments: mounted last so every API route
 # declared above keeps precedence over the frontend bundle.
 _static_dir = os.environ.get("SEO_PRISM_STATIC_DIR")
-if _static_dir:
-    if os.path.isdir(_static_dir):
-        app.mount("/", StaticFiles(directory=_static_dir, html=True), name="static")
-    else:
+if _static_dir and os.path.isdir(_static_dir):
+    app.mount("/", StaticFiles(directory=_static_dir, html=True), name="static")
+else:
+    if _static_dir:
         logger.warning(
             "SEO_PRISM_STATIC_DIR=%r is not a directory; static serving disabled",
             _static_dir,
         )
+    # Preserve the original JSON root for API-only deployments; when the
+    # bundle is present, the static mount must own '/' for the panel to load.
+    app.add_api_route("/", root, methods=["GET"],
+                      dependencies=[Depends(require_api_key)])
 
 
 if __name__ == "__main__":

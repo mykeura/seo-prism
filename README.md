@@ -239,14 +239,14 @@ Agents that can run shells don't need MCP: `cli.py --json` works directly — se
 
 ## API Endpoints
 
-- `GET /` - API info
+- `GET /api` - API info (`GET /` is an alias in API-only mode, or the web panel when static serving is enabled)
 - `POST /scan` - Start a new scan. Returns `400` for an invalid URL or a target blocked by robots.txt, and `502` when the target is unreachable; failed targets are not stored in history. The response carries `total_issues` (actionable issues only) and `info_notices` (info-level confirmations) as separate counters
 - `GET /scans` - List recent scans (id, URL, date, grade and actionable issue count per scan). Dates are UTC with an explicit offset (`...T12:34:56+00:00`); rows written by older versions are converted on read
 - `GET /results` - Get latest scan results
 - `GET /results/{scan_id}` - Get specific scan results
 - `GET /health` - Liveness probe (no authentication)
 
-When `SEO_PRISM_API_KEY` is set, every endpoint except `/health` requires the key in an `X-API-Key` request header. The bundled web panel reacts to a `401` by opening an API-key field (stored only in that browser tab's `sessionStorage`); the key is not part of the compiled bundle. `/health` stays unauthenticated so it can be used as a liveness probe.
+When `SEO_PRISM_API_KEY` is set, the API endpoints (other than `/health`) require the key in an `X-API-Key` request header. The bundled web panel reacts to a `401` by opening an API-key field (stored only in that browser tab's `sessionStorage`); the key is not part of the compiled bundle. `/health` stays unauthenticated so it can be used as a liveness probe.
 
 ## Testing
 
