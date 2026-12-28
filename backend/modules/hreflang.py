@@ -304,35 +304,45 @@ class HreflangModule:
             
             url_to_hreflang[normalize_url(page['url'])] = page_hreflangs
 
+        current_url = normalize_url(url)
+        self_codes = {
+            data['hreflang'].lower()
+            for data in hreflang_data
+            if normalize_url(data['href']) == current_url
+        }
+        # x-default identifies a fallback, not a language. A page that has
+        # language self-references and is also the fallback must be checked
+        # against its language aliases, regardless of tag ordering. A pure
+        # fallback/selector page can still be referenced with x-default.
+        current_codes = self_codes - {'x-default'} or self_codes
+        if not current_codes:
+            return issues
+
+        checked_targets = set()
+        expected_codes = ' or '.join(
+            f'hreflang="{code}"' for code in sorted(current_codes))
         for data in hreflang_data:
             target_url = normalize_url(data['href'])
-            target_code = data['hreflang']
-
-            if target_url not in url_to_hreflang:
+            if (target_url == current_url or target_url in checked_targets
+                    or target_url not in url_to_hreflang):
                 continue
+            checked_targets.add(target_url)
 
-            current_code = None
-            for h_data in hreflang_data:
-                if normalize_url(h_data['href']) == normalize_url(url):
-                    current_code = h_data['hreflang'].lower()
-                    break
-            
-            if not current_code:
-                continue
-            
             target_hreflangs = url_to_hreflang[target_url]
             # The code alone is not a return link: the target's annotation
-            # for it must actually point back at this page.
-            return_href = target_hreflangs.get(current_code)
-            if return_href is None or normalize_url(return_href) != normalize_url(url):
+            # for an applicable code must actually point back at this page.
+            if not any(
+                    code in target_hreflangs
+                    and normalize_url(target_hreflangs[code]) == current_url
+                    for code in current_codes):
                 issues.append({
                     'issue_type': 'hreflang_missing_return_link',
                     'url': url,
                     'source_page': url,
-                    'description': f'Missing return link: {target_url} does not reference back to {url} with hreflang="{current_code}"',
+                    'description': f'Missing return link: {target_url} does not reference back to {url} with {expected_codes}',
                     'severity': 'high'
                 })
-        
+
         return issues
     
     def _check_missing_canonical(self, url: str, soup: BeautifulSoup) -> List[Dict]:

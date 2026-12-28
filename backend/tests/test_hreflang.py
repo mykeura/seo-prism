@@ -306,3 +306,57 @@ class TestBcp47Validation:
         assert len(issues) == 1
         assert issues[0]['issue_type'] == 'hreflang_invalid_code'
         assert issues[0]['severity'] == 'high'
+
+
+def _localized_page(url, annotations):
+    tags = ''.join(f'<link rel="alternate" hreflang="{code}" href="{href}">'
+                   for code, href in annotations)
+    return {'url': url, 'html': f'<html><head>{tags}<link rel="canonical" href="{url}"></head></html>'}
+
+
+def _return_issues(db, scan_id, pages):
+    return [issue for issue in HreflangModule(db).analyze(scan_id, pages)
+            if issue['issue_type'] == 'hreflang_missing_return_link']
+
+
+@pytest.mark.parametrize('fallback_first', [True, False])
+def test_language_return_link_is_not_dependent_on_x_default_order(
+        temp_db, sample_scan_id, fallback_first):
+    en = 'https://example.com/en/'
+    es = 'https://example.com/es/'
+    en_annotations = [('en', en), ('x-default', en), ('es', es)]
+    if fallback_first:
+        en_annotations[:2] = reversed(en_annotations[:2])
+    pages = [
+        _localized_page(en, en_annotations),
+        _localized_page(es, [('es', es), ('EN', en)]),
+    ]
+    assert _return_issues(temp_db, sample_scan_id, pages) == []
+
+
+@pytest.mark.parametrize('return_annotations', [
+    [('x-default', 'https://example.com/en/')],
+    [('en', 'https://example.com/wrong/')],
+])
+def test_x_default_or_wrong_url_does_not_replace_real_language_return(
+        temp_db, sample_scan_id, return_annotations):
+    en = 'https://example.com/en/'
+    es = 'https://example.com/es/'
+    pages = [
+        _localized_page(en, [('x-default', en), ('en', en), ('es', es)]),
+        _localized_page(es, [('es', es)] + return_annotations),
+    ]
+    issues = _return_issues(temp_db, sample_scan_id, pages)
+    assert len(issues) == 1
+    assert issues[0]['url'] == en
+    assert 'hreflang="en"' in issues[0]['description']
+
+
+def test_x_default_only_selector_can_receive_a_valid_return_link(temp_db, sample_scan_id):
+    selector = 'https://example.com/'
+    en = 'https://example.com/en/'
+    pages = [
+        _localized_page(selector, [('x-default', selector), ('en', en)]),
+        _localized_page(en, [('en', en), ('x-default', selector)]),
+    ]
+    assert _return_issues(temp_db, sample_scan_id, pages) == []
