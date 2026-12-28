@@ -13,14 +13,14 @@ import { ScanHistory } from './components/ScanHistory'
 import { ScanOverview } from './components/ScanOverview'
 import { SectionNav } from './components/SectionNav'
 import { SECTIONS, defaultSectionId, summarizeSections } from './sections'
-import { apiFetch, isFetchNetworkError } from './lib/api'
+import { apiFetch, displayApiBaseUrl, isFetchNetworkError, resolveApiBaseUrl } from './lib/api'
 import { normalizeUrl } from './lib/url'
 import { readErrorDetail } from './hooks/useScanHistory'
 import type { SEOGrade, ScanResults } from './types'
 import { useT } from './i18n'
 import { APP_VERSION } from './version'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV)
 
 function App() {
   const t = useT()
@@ -119,7 +119,7 @@ function App() {
       // attempt's state.
       if (seq === requestSeq.current) {
         if (isFetchNetworkError(err)) {
-          setError(t.app.backendUnreachable(API_BASE_URL))
+          setError(t.app.backendUnreachable(displayApiBaseUrl(API_BASE_URL)))
         } else {
           setError(err instanceof Error ? err.message : t.app.genericError)
         }
@@ -161,7 +161,7 @@ function App() {
     } catch (err) {
       if (seq === requestSeq.current) {
         if (isFetchNetworkError(err)) {
-          setError(t.app.backendUnreachable(API_BASE_URL))
+          setError(t.app.backendUnreachable(displayApiBaseUrl(API_BASE_URL)))
         } else {
           setError(err instanceof Error ? err.message : t.app.genericError)
         }

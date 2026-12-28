@@ -111,7 +111,15 @@ cd frontend
 pnpm dev
 ```
 
-Frontend will be available at `http://localhost:5173`
+Frontend will be available at `http://localhost:5173` and connects to the
+local backend at `http://localhost:8000` by default.
+
+For production, `pnpm build` creates `frontend/dist`. Serve it with the API
+by setting `SEO_PRISM_STATIC_DIR` to that directory; browser requests use the
+panel's own origin by default. If deploying the frontend and API separately,
+set `VITE_API_BASE_URL` to the API URL before building, and configure
+`CORS_ORIGINS` on the backend. Remove any old localhost override from the
+frontend's `.env` when hosting the panel and API together.
 
 ### CLI Usage
 

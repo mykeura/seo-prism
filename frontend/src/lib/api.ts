@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEO-Prism-Commercial
 // SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
+/** Production bundles use the origin that served the panel by default.
+ * Local Vite development retains the standalone backend on port 8000.
+ * An explicit deployment override can point to a different API origin. */
+export function resolveApiBaseUrl(configured: string | undefined, isDevelopment: boolean): string {
+  const base = configured?.trim() || (isDevelopment ? 'http://localhost:8000' : '')
+  return base.replace(/\/+$/, '')
+}
+
+export function displayApiBaseUrl(base: string): string {
+  return base || window.location.origin
+}
+
 const API_KEY_STORAGE = 'seo-prism.api-key'
 
 /** Dispatched on any 401 so the header can reveal the API-key field. */

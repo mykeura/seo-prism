@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Miguel Euraque (mykeura)
 
 import { useEffect, useState } from 'react'
-import { apiFetch, isFetchNetworkError } from '../lib/api'
+import { apiFetch, displayApiBaseUrl, isFetchNetworkError } from '../lib/api'
 import { useT } from '../i18n'
 import type { ScanHistoryEntry, ScansResponse } from '../types_scans'
 
@@ -45,7 +45,7 @@ export function useScanHistory(apiBaseUrl: string, refreshKey = 0) {
       } catch (err) {
         if (cancelled) return
         if (isFetchNetworkError(err)) {
-          setError(t.app.backendUnreachable(apiBaseUrl))
+          setError(t.app.backendUnreachable(displayApiBaseUrl(apiBaseUrl)))
         } else {
           setError(err instanceof Error ? err.message : t.app.genericError)
         }

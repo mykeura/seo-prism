@@ -7,6 +7,8 @@ import {
   apiFetch,
   clearApiKey,
   getApiKey,
+  displayApiBaseUrl,
+  resolveApiBaseUrl,
   setApiKey,
 } from './api'
 
@@ -77,5 +79,28 @@ describe('apiFetch', () => {
     }
 
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+})
+
+
+describe('API base URL', () => {
+  it('uses same-origin API paths in production without an override', () => {
+    const base = resolveApiBaseUrl(undefined, false)
+    expect(base).toBe('')
+    expect(`${base}/scan`).toBe('/scan')
+    expect(`${base}/scans`).toBe('/scans')
+    expect(`${base}/results/7`).toBe('/results/7')
+    expect(displayApiBaseUrl(base)).toBe(window.location.origin)
+  })
+
+  it('retains the local API default for development', () => {
+    expect(resolveApiBaseUrl(undefined, true)).toBe('http://localhost:8000')
+  })
+
+  it('honors an explicit API URL and avoids doubled path separators', () => {
+    const base = resolveApiBaseUrl(' https://api.example.com/prism/ ', false)
+    expect(base).toBe('https://api.example.com/prism')
+    expect(displayApiBaseUrl(base)).toBe(base)
+    expect(resolveApiBaseUrl('https://api.example.com', true)).toBe('https://api.example.com')
   })
 })
