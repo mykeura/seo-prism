@@ -237,7 +237,7 @@ class TestCanonicalTagsModule:
         url1 = module._normalize_url('https://example.com/page/')
         url2 = module._normalize_url('https://example.com/page')
         
-        assert url1 == url2
+        assert url1 != url2
     
     def test_normalize_url_with_fragment(self):
         """Test that fragments are removed during normalization."""
@@ -253,7 +253,7 @@ class TestCanonicalTagsModule:
         module = CanonicalTagsModule(None)
 
         assert module._normalize_url('https://EXAMPLE.com/Page/') == \
-            'https://example.com/Page'
+            'https://example.com/Page/'
         assert module._normalize_url('https://example.com/Page#top') == \
             'https://example.com/Page'
 
@@ -279,7 +279,7 @@ class TestCanonicalTagsModule:
 
         assert [i['issue_type'] for i in issues] == ['canonical_to_404']
 
-    def test_canonical_status_lookup_ignores_trailing_slash_and_fragment(self):
+    def test_canonical_status_lookup_ignores_fragment_but_preserves_slash(self):
         module = CanonicalTagsModule(None)
 
         crawled_pages = [
@@ -296,6 +296,13 @@ class TestCanonicalTagsModule:
             }
         ]
 
+        assert module.analyze(1, crawled_pages) == []
+
+        crawled_pages.append({
+            'url': 'https://example.com/not-found/?q=1',
+            'status': 404,
+            'html': None
+        })
         issues = module.analyze(1, crawled_pages)
 
         assert [i['issue_type'] for i in issues] == ['canonical_to_404']

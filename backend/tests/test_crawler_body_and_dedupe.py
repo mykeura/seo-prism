@@ -12,7 +12,10 @@ keeps the scheme while _is_same_domain ignores it.
 import asyncio
 import http.server
 import threading
+import json
 
+from click.testing import CliRunner
+from cli import scan
 from core.crawler import Crawler, _site_key
 
 
@@ -102,3 +105,54 @@ def test_site_key_ignores_scheme_and_www_but_not_host_or_path():
     assert _site_key('http://example.com:80/a') == _site_key('https://example.com:443/a')
     assert _site_key('http://example.com/a') != _site_key('http://example.com/b')
     assert _site_key('http://example.com/a') != _site_key('http://other.com/a')
+
+
+def test_slash_sensitive_internal_links_are_requested_and_reported_separately():
+    html_headers = {'Content-Type': 'text/html; charset=utf-8'}
+    site = _Site({
+        '/': (200, html_headers, '<html><body>'
+              '<a href="/docs/">docs</a>'
+              '<a href="/docs/#section">same docs</a>'
+              '<a href="/docs">different URL</a></body></html>'),
+        '/docs/': (200, html_headers, '<html><body><a href="guide">Guide</a></body></html>'),
+        '/docs': (404, html_headers, '<html><body>Not found</body></html>'),
+        '/docs/guide': (200, html_headers, '<html><body>Guide</body></html>'),
+    })
+    try:
+        results = asyncio.run(_crawl(site.base))
+        statuses = {result['url']: result['status'] for result in results}
+        assert statuses[f'{site.base}/docs/'] == 200
+        assert statuses[f'{site.base}/docs'] == 404
+        assert statuses[f'{site.base}/docs/guide'] == 200
+        assert site.server.requests.count(('GET', '/docs/')) == 1
+        assert site.server.requests.count(('GET', '/docs')) == 1
+        assert ('GET', '/guide') not in site.server.requests
+        root = next(result for result in results if result['url'] == site.base)
+        assert root['links'] == [f'{site.base}/docs/', f'{site.base}/docs']
+    finally:
+        site.close()
+
+
+def test_site_key_preserves_non_root_trailing_slash():
+    assert _site_key('https://example.com/a/') != _site_key('https://example.com/a')
+    assert _site_key('https://example.com/a//') != _site_key('https://example.com/a/')
+    assert _site_key('https://example.com/') == _site_key('https://example.com')
+
+
+def test_cli_reports_only_the_missing_slash_variant_as_broken():
+    html_headers = {'Content-Type': 'text/html; charset=utf-8'}
+    site = _Site({
+        '/': (200, html_headers, '<html><body>'
+              '<a href="/docs/">working</a><a href="/docs">missing</a></body></html>'),
+        '/docs/': (200, html_headers, '<html><body>Documentation</body></html>'),
+        '/docs': (404, html_headers, '<html><body>Not found</body></html>'),
+    })
+    try:
+        response = CliRunner().invoke(scan, ['--url', site.base, '--json'])
+        assert response.exit_code == 0, response.output
+        report = json.loads(response.stdout)
+        assert report['scan']['total_pages'] == 2
+        broken = [issue['url'] for issue in report['issues'] if issue['issue_type'] == 'broken_link']
+        assert broken == [f'{site.base}/docs']
+    finally:
+        site.close()

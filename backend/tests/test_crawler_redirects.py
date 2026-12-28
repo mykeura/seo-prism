@@ -112,14 +112,14 @@ def test_redirect_metadata_and_relative_links_use_the_final_url():
         site.close()
 
     pages = _by_url(results)
-    target = pages[f'{site.base}/target']
+    target = pages[f'{site.base}/target/']
 
     assert target['status'] == 200
     assert target['requested_url'] == f'{site.base}/r'
     assert target['redirect_status'] == 302
     assert target['final_status'] == 200
-    assert target['final_url'] == f'{site.base}/target'
-    assert target['redirect_chain'] == [f'{site.base}/r', f'{site.base}/target']
+    assert target['final_url'] == f'{site.base}/target/'
+    assert target['redirect_chain'] == [f'{site.base}/r', f'{site.base}/target/']
 
     # The relative anchor resolves against /target/, not against /r.
     assert f'{site.base}/target/relative.html' in pages
@@ -196,7 +196,7 @@ def test_root_redirect_adopts_the_final_origin_for_crawling():
         destination.close()
 
     pages = _by_url(results)
-    landing_url = f'{destination.base}/landing'
+    landing_url = f'{destination.base}/landing/'
     child_url = f'{destination.base}/landing/child.html'
 
     assert landing_url in pages
@@ -252,7 +252,7 @@ def test_pipeline_counts_and_persists_redirect_targets(tmp_path):
     assert result['html_page_count'] == 2
     assert stored['scan']['total_pages'] == 2
     assert {page['url'] for page in stored['pages']} == {
-        site.base, f'{site.base}/target'}
+        site.base, f'{site.base}/target/'}
     assert 'canonical_to_redirect' in {
         issue['issue_type'] for issue in result['issues']}
 

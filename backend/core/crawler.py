@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import aiohttp
 from typing import List, Dict, Set, Optional, Tuple
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urlparse, urljoin, urlsplit
 from bs4 import BeautifulSoup, UnicodeDammit
 from version import __version__
 from .net_guard import NetworkGuard, build_connector
@@ -95,7 +95,7 @@ _NON_RESOURCE_LINK_RELS = frozenset({'preconnect', 'dns-prefetch'})
 def _site_key(url: str) -> str:
     """Dedupe key matching _is_same_domain: scheme and leading www ignored."""
     try:
-        parsed = urlparse(url)
+        parsed = urlsplit(url)
         host = (parsed.hostname or '').lower()
         if host.startswith('www.'):
             host = host[4:]
@@ -104,7 +104,8 @@ def _site_key(url: str) -> str:
         authority = f'[{host}]' if ':' in host else host
         if port is not None and port != default_port:
             authority = f'{authority}:{port}'
-        return f'{authority}{parsed.path.rstrip("/")}?{parsed.query}'
+        path = '' if parsed.path == '/' else parsed.path
+        return f'{authority}{path}?{parsed.query}'
     except ValueError:
         return url
 
@@ -715,8 +716,7 @@ class Crawler:
                     'resources': all_resources,
                     'html': html,
                     # Raw effective base (final URL + <base href>): modules
-                    # resolving relative URLs need it, the normalized 'url'
-                    # loses the trailing slash that urljoin() requires.
+                    # must resolve relative URLs against the document's base.
                     'base_url': link_base,
                     # A small allowlist of response headers: x-robots-tag
                     # feeds indexability now, the security headers later
@@ -764,9 +764,8 @@ class Crawler:
                                   charset: Optional[str], base_url: str):
         """Decode a page body and extract its links (runs off the loop).
 
-        Relative links resolve against the raw final URL: the normalized
-        form drops the trailing slash and would turn
-        /target/relative.html into /relative.html.
+        Relative links resolve against the raw final URL and any HTML
+        base href, not a deduplication key.
         """
         dammit = UnicodeDammit(
             raw_body,
@@ -806,7 +805,7 @@ class Crawler:
             internal_links: Links to same domain pages for crawling
             all_resources: All resources found (a, img, link, script) with metadata
         """
-        internal_links = []
+        internal_links: Dict[str, str] = {}
         all_resources = []
 
         for link in soup.find_all('a', href=True):
@@ -836,7 +835,7 @@ class Crawler:
                 continue
 
             if self._is_same_domain(absolute_url):
-                internal_links.append(normalized_link)
+                internal_links.setdefault(normalized_link, absolute_url)
         
         for img in soup.find_all('img', src=True):
             src = img['src'].strip()
@@ -885,7 +884,7 @@ class Crawler:
                     'source': base_url
                 })
         
-        return list(set(internal_links)), all_resources
+        return list(internal_links.values()), all_resources
     
     async def crawl(self, max_pages: Optional[int] = None) -> List[Dict]:
         """
@@ -949,32 +948,37 @@ class Crawler:
                     results.append(result)
                     
                     if result['links']:
-                        for link in result['links']:
+                        # Keep the resolved anchor URL for the HTTP request,
+                        # while storing normalized link identities for analysis.
+                        # A non-root trailing slash is part of the identity.
+                        normalized_links = []
+                        for raw_link in result['links']:
+                            link = normalize_url(raw_link)
+                            normalized_links.append(link)
                             if link not in self.visited_urls and link not in self.queued_urls:
                                 key = _site_key(link)
                                 if key in site_keys_seen:
                                     continue
                                 site_keys_seen.add(key)
                                 self.queued_urls.add(link)
-                                self._link_sources.setdefault(link, result['url'])
-                                urls_to_visit.append(link)
+                                self._link_sources.setdefault(raw_link, result['url'])
+                                urls_to_visit.append(raw_link)
+                        result['links'] = normalized_links
                     
                     if result.get('resources'):
                         for resource in result['resources']:
                             try:
                                 # visited_urls is keyed by normalized URLs,
-                                # so dedupe in the same space — comparing a
-                                # raw '…/page/' against the stored '…/page'
-                                # missed and burned a verification slot.
+                                # so dedupe in the same space; fragments and
+                                # redundant ports must not burn extra slots.
                                 dedupe_key = normalize_url(resource['url'])
                             except ValueError:
                                 # Unparseable: keep the raw string; the
                                 # fetch reports it as failed on its own.
                                 dedupe_key = resource['url']
 
-                            # Keep the raw URL for the request: normalize_url
-                            # strips the trailing slash, so verifying the
-                            # normalized form would fetch a different URL.
+                            # Keep the raw URL for the request, rather than
+                            # using the deduplication key as a request target.
                             if (self._is_same_domain(dedupe_key)
                                     and dedupe_key not in self.visited_urls
                                     and len(resources_to_verify) < _MAX_RESOURCES_TO_VERIFY):

@@ -175,9 +175,10 @@ class TestResolveRelativeUrl:
 class TestNormalizeUrl:
     """Tests for normalize_url function."""
     
-    def test_remove_trailing_slash(self):
-        """Test removing trailing slash."""
-        assert normalize_url("http://example.com/page/") == "http://example.com/page"
+    def test_non_root_trailing_slash_is_preserved(self):
+        assert normalize_url("http://example.com/page/") == "http://example.com/page/"
+        assert normalize_url("http://example.com/page//") == "http://example.com/page//"
+        assert normalize_url("http://example.com/page/?param=value") == "http://example.com/page/?param=value"
     
     def test_root_slash_collapses(self):
         """Root '/' normalizes to '' so 'x.com' and 'x.com/' are the same page."""
@@ -188,9 +189,8 @@ class TestNormalizeUrl:
         """Test removing fragment."""
         assert normalize_url("http://example.com/page#section") == "http://example.com/page"
     
-    def test_remove_trailing_slash_and_fragment(self):
-        """Test removing both trailing slash and fragment."""
-        assert normalize_url("http://example.com/page/#section") == "http://example.com/page"
+    def test_remove_fragment_preserving_trailing_slash(self):
+        assert normalize_url("http://example.com/page/#section") == "http://example.com/page/"
     
     def test_keep_query_string(self):
         """Test keeping query string."""

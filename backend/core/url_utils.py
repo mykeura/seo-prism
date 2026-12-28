@@ -174,7 +174,7 @@ def resolve_relative_url(base_url: str, relative_url: str) -> str:
 
 def normalize_url(url: str) -> str:
     """
-    Normalize a URL by removing trailing slashes and fragments.
+    Normalize a URL for comparison without changing non-root paths.
     
     Args:
         url: URL string to normalize
@@ -207,9 +207,10 @@ def normalize_url(url: str) -> str:
             authority += f':{port}'
         parsed = parsed._replace(netloc=authority)
 
-    # Remove trailing slash from path (the root '/' also collapses to '',
-    # so 'http://example.com' and 'http://example.com/' are the same page)
-    if parsed.path.endswith('/'):
-        parsed = parsed._replace(path=parsed.path.rstrip('/'))
+    # Only the empty path and '/' denote the same HTTP root. Non-root
+    # paths such as '/docs' and '/docs/' may return different content,
+    # status codes, or redirect independently.
+    if parsed.path == '/' and not parsed.params:
+        parsed = parsed._replace(path='')
     
     return urlunparse(parsed)
