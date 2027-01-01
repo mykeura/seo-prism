@@ -12,14 +12,14 @@ importers:
   .:
     dependencies:
       '@fontsource-variable/geist':
-        specifier: ^6.0.1
-        version: 6.0.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource-variable/geist-mono':
-        specifier: ^6.0.1
-        version: 6.0.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource-variable/sora':
-        specifier: ^6.0.1
-        version: 6.0.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fortawesome/fontawesome-svg-core':
         specifier: ^7.3.1
         version: 7.3.1
@@ -108,14 +108,14 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/geist-mono@6.0.1':
-    resolution: {integrity: sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA==}
+  '@fontsource-variable/geist-mono@6.0.2':
+    resolution: {integrity: sha512-RP9ishAvx0A6oybL9Xw+r/BmeQH7uxGfstap9KNO9UkXc4Ces+yRRoO8vW+GgFl3juKSOE0rqUGarwi07ymJPw==}
 
-  '@fontsource-variable/geist@6.0.1':
-    resolution: {integrity: sha512-4/ativG71vj54y7bqfHT6PvSzTmKAIQSg8h9ESi0PeSIdCzwrlrcGW/H9P3yE9UkJ3V1ef6U5XSqrZyKzYzgYw==}
+  '@fontsource-variable/geist@6.0.2':
+    resolution: {integrity: sha512-3yIXCMJPy8zaLUpfw8CryHR5iM+QsVJ56BkYwpU603p3d/9m8IigayEo14uWswYzgs13+pZ3Z22BHyWCj/AdXA==}
 
-  '@fontsource-variable/sora@6.0.1':
-    resolution: {integrity: sha512-2lR01TEB80A3p6GrdMnoKtjLsKVXVmaZgHQOK6ARSz0o7HJ+IWPdOIwbgRO+X+LP1508+PIUVCoa4oqBqkYOpw==}
+  '@fontsource-variable/sora@6.0.2':
+    resolution: {integrity: sha512-Wn9PQTQKLFC9fQgFlUO5GRidWig/vuOxue5LgG4pdivf4yxBJHVBHU8CYwY6wk2zmJgLK2mQ9SeYcsbi7Be1iQ==}
 
   '@fortawesome/fontawesome-common-types@7.3.1':
     resolution: {integrity: sha512-k0C0sdHmZtAo6dRDtd1Z/qcpyHbL0CKsjV8seMY/21xGhY5Wsv0XRmiI/xEEH4y2c9b1+jvgNs/3EqhV27yUEA==}
@@ -919,11 +919,11 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource-variable/geist-mono@6.0.1': {}
+  '@fontsource-variable/geist-mono@6.0.2': {}
 
-  '@fontsource-variable/geist@6.0.1': {}
+  '@fontsource-variable/geist@6.0.2': {}
 
-  '@fontsource-variable/sora@6.0.1': {}
+  '@fontsource-variable/sora@6.0.2': {}
 
   '@fortawesome/fontawesome-common-types@7.3.1': {}
 
